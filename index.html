@@ -2003,18 +2003,18 @@
 
       async function initApp() {
         switchTab(ACTIVE_TAB, false);
-        switchRaceSubtab(RACE_SUBTAB);
+        switchRaceSubtab(RACE_SUBTAB, false);
         syncCanonicalUrl(ACTIVE_TAB, false);
         window.addEventListener('hashchange', () => {
           const nextTab = resolveTabFromLocation();
           switchTab(nextTab, false);
-          if (nextTab === 'race') switchRaceSubtab(RACE_SUBTAB);
+          if (nextTab === 'race') switchRaceSubtab(RACE_SUBTAB, false);
           syncCanonicalUrl(nextTab, false);
         });
         window.addEventListener('popstate', () => {
           const nextTab = resolveTabFromLocation();
           switchTab(nextTab, false);
-          if (nextTab === 'race') switchRaceSubtab(RACE_SUBTAB);
+          if (nextTab === 'race') switchRaceSubtab(RACE_SUBTAB, false);
           syncCanonicalUrl(nextTab, false);
         });
         document.getElementById('testBadge').style.display = APP_STATE.useTestSheet ? 'inline-block' : 'none';
