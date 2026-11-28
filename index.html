@@ -475,7 +475,7 @@
       }
       .race-subtabs {
         display: grid;
-        grid-template-columns: 1fr 1fr;
+        grid-template-columns: repeat(3, 1fr);
         gap: 6px;
         background: #e5e7eb;
         padding: 4px;
@@ -486,18 +486,19 @@
         border: none;
         background: transparent;
         color: #4b5563;
-        font-size: 14px;
+        font-size: 13px;
         font-weight: 700;
-        padding: 10px 12px;
+        padding: 10px 8px;
         border-radius: 8px;
         cursor: pointer;
         transition: all 0.15s;
         display: flex;
         align-items: center;
         justify-content: center;
-        gap: 6px;
+        gap: 5px;
         min-height: 42px;
         touch-action: manipulation;
+        white-space: nowrap;
       }
       .race-subtab.active {
         background: #fff;
@@ -703,7 +704,77 @@
         padding: 3px 0;
         border-bottom: 1px dashed #e5e7eb;
       }
-      .wave-schedule-item:last-child { border-bottom: none; }
+      .summary-table-wrap {
+        width: 100%;
+        overflow-x: auto;
+      }
+      .summary-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13.5px;
+      }
+      .summary-table th {
+        text-align: left;
+        padding: 10px 14px;
+        background: #f9fafb;
+        color: var(--muted);
+        font-size: 11.5px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+        border-bottom: 1px solid var(--border);
+      }
+      .summary-table td {
+        padding: 11px 14px;
+        border-bottom: 1px solid #f3f4f6;
+        vertical-align: top;
+      }
+      .summary-table tr:last-child td {
+        border-bottom: none;
+      }
+      .summary-table tr.empty-div-row td {
+        opacity: 0.55;
+        background: #fafafa;
+      }
+      .summary-window-cell {
+        font-weight: 800;
+        color: var(--navy);
+        white-space: nowrap;
+        width: 165px;
+      }
+      .summary-div-cell {
+        width: 190px;
+      }
+      .summary-athlete-list {
+        margin: 0;
+        padding-left: 16px;
+        line-height: 1.55;
+      }
+      .summary-athlete-list li {
+        margin-bottom: 2px;
+      }
+      .summary-athlete-list li:last-child {
+        margin-bottom: 0;
+      }
+      @media (max-width: 600px) {
+        .race-subtab {
+          font-size: 12px;
+          padding: 8px 4px;
+        }
+        .summary-table th,
+        .summary-table td {
+          padding: 9px 10px;
+          font-size: 12.5px;
+        }
+        .summary-window-cell {
+          white-space: normal;
+          width: 112px;
+          font-size: 12px;
+        }
+        .summary-div-cell {
+          width: 120px;
+        }
+      }
       .wave-info {
         min-width: 0;
         flex: 1;
@@ -1164,12 +1235,28 @@
       </div>
 
       <div class="race-subtabs">
+        <button type="button" id="subtabBtnSummary" class="race-subtab" onclick="switchRaceSubtab('summary')">
+          📋 Summary
+        </button>
         <button type="button" id="subtabBtnWaves" class="race-subtab active" onclick="switchRaceSubtab('waves')">
           ⏱️ Start Waves <span id="wavesCountBadge" class="badge badge-open" style="margin-left:2px;">0</span>
         </button>
         <button type="button" id="subtabBtnTravel" class="race-subtab" onclick="switchRaceSubtab('travel')">
-          ✈️ Travel &amp; Dinners <span id="travelCountBadge" class="badge badge-slotted" style="margin-left:2px;">0</span>
+          ✈️ Travel <span id="travelCountBadge" class="badge badge-slotted" style="margin-left:2px;">0</span>
         </button>
+      </div>
+
+      <!-- SUB-VIEW 0: ONE-PAGER SUMMARY TABLES BY DAY & DIVISION -->
+      <div id="raceSummaryView" style="display:none;">
+        <div class="banner-bar">
+          <div style="font-size: 13px; color: var(--muted);">
+            Day-by-day HYROX Anaheim 2026 division wave windows &amp; F45 Morgan Hill athletes.
+          </div>
+          <div class="banner-actions">
+            <button type="button" id="btnToggleEmptyDivs" class="btn btn-outline btn-sm" onclick="toggleSummaryEmptyDivs()">Hide Empty Divisions</button>
+          </div>
+        </div>
+        <div id="raceSummaryContainer"></div>
       </div>
 
       <!-- SUB-VIEW 1: START WAVES & DIVISIONS -->
@@ -1733,6 +1820,10 @@
           RACE_SUBTAB = 'travel';
           return 'race';
         }
+        if (hash === 'summary' || hash.startsWith('summary')) {
+          RACE_SUBTAB = 'summary';
+          return 'race';
+        }
         if (hash === 'waves' || hash.startsWith('waves')) {
           RACE_SUBTAB = 'waves';
           return 'race';
@@ -1747,6 +1838,10 @@
         if (pageParam === 'strava' || params.has('strava')) return 'strava';
         if (pageParam === 'travel' || params.has('travel')) {
           RACE_SUBTAB = 'travel';
+          return 'race';
+        }
+        if (pageParam === 'summary' || params.has('summary')) {
+          RACE_SUBTAB = 'summary';
           return 'race';
         }
         if (pageParam === 'waves' || params.has('waves')) {
@@ -2944,16 +3039,135 @@
         return callApi(action, payload);
       }
 
+      let SUMMARY_HIDE_EMPTY = false;
+
       function switchRaceSubtab(subtab) {
-        RACE_SUBTAB = subtab === 'travel' ? 'travel' : 'waves';
+        RACE_SUBTAB = (subtab === 'travel' || subtab === 'summary') ? subtab : 'waves';
+        const btnSummary = document.getElementById('subtabBtnSummary');
         const btnWaves = document.getElementById('subtabBtnWaves');
         const btnTravel = document.getElementById('subtabBtnTravel');
+        const viewSummary = document.getElementById('raceSummaryView');
         const viewWaves = document.getElementById('raceWavesView');
         const viewTravel = document.getElementById('raceTravelView');
+        if (btnSummary) btnSummary.classList.toggle('active', RACE_SUBTAB === 'summary');
         if (btnWaves) btnWaves.classList.toggle('active', RACE_SUBTAB === 'waves');
         if (btnTravel) btnTravel.classList.toggle('active', RACE_SUBTAB === 'travel');
+        if (viewSummary) viewSummary.style.display = RACE_SUBTAB === 'summary' ? 'block' : 'none';
         if (viewWaves) viewWaves.style.display = RACE_SUBTAB === 'waves' ? 'block' : 'none';
         if (viewTravel) viewTravel.style.display = RACE_SUBTAB === 'travel' ? 'block' : 'none';
+      }
+
+      function toggleSummaryEmptyDivs() {
+        SUMMARY_HIDE_EMPTY = !SUMMARY_HIDE_EMPTY;
+        const btn = document.getElementById('btnToggleEmptyDivs');
+        if (btn) btn.textContent = SUMMARY_HIDE_EMPTY ? 'Show All Divisions' : 'Hide Empty Divisions';
+        renderRaceSummary();
+      }
+
+      function renderRaceSummary() {
+        const container = document.getElementById('raceSummaryContainer');
+        if (!container) return;
+
+        if (!HAS_LOADED_STATE && IS_LOADING) {
+          container.innerHTML =
+            '<div class="loading-status-card">' +
+              '<div class="spinner spinner-lg"></div>' +
+              '<div>' +
+                '<div class="loading-status-title">Loading Anaheim 2026 Summary…</div>' +
+                '<div class="loading-status-sub">Mapping F45 athletes to daily division wave windows</div>' +
+              '</div>' +
+            '</div>';
+          return;
+        }
+
+        const waveData = APP_STATE.raceWaves || { entries: [], days: ['Thursday', 'Friday', 'Saturday', 'Sunday'] };
+        const entries = waveData.entries || [];
+        const days = waveData.days || ['Thursday', 'Friday', 'Saturday', 'Sunday'];
+        const waveWindows = (waveData && Array.isArray(waveData.waveWindows) && waveData.waveWindows.length > 0)
+          ? waveData.waveWindows
+          : DEFAULT_ANAHEIM_WAVE_WINDOWS_CLIENT;
+
+        let html = '';
+        days.forEach(d => {
+          const dayWindows = waveWindows.filter(w => String(w.day || '').trim().toLowerCase() === d.toLowerCase());
+          const dayEntries = entries.filter(e => String(e.day || '').trim().toLowerCase() === d.toLowerCase());
+          if (dayWindows.length === 0 && dayEntries.length === 0) return;
+
+          // Map each entry on this day to a division window index (or 'UNMATCHED')
+          const bucketMap = {};
+          dayWindows.forEach((_, idx) => { bucketMap[idx] = []; });
+          const unmatched = [];
+
+          dayEntries.forEach(e => {
+            const targetKey = canonicalizeWaveDivisionClient(e.division, e.partner1, e.partner2);
+            let matchIdx = dayWindows.findIndex(w => canonicalizeWaveDivisionClient(w.division, '', '') === targetKey);
+            if (matchIdx === -1) {
+              const baseKey = targetKey.replace(/\s+(open|pro)$/, '');
+              matchIdx = dayWindows.findIndex(w => canonicalizeWaveDivisionClient(w.division, '', '').replace(/\s+(open|pro)$/, '') === baseKey);
+            }
+            if (matchIdx !== -1) {
+              bucketMap[matchIdx].push(e);
+            } else {
+              unmatched.push(e);
+            }
+          });
+
+          const meta = DAY_META[d] || { short: d, full: d };
+          let rowsHtml = '';
+          let visibleRowCount = 0;
+
+          dayWindows.forEach((w, idx) => {
+            const matchedAthletes = bucketMap[idx] || [];
+            if (SUMMARY_HIDE_EMPTY && matchedAthletes.length === 0) return;
+            visibleRowCount++;
+
+            let athletesCellHtml = '<span style="color:#9ca3af;">—</span>';
+            if (matchedAthletes.length > 0) {
+              athletesCellHtml = '<ul class="summary-athlete-list">' +
+                matchedAthletes.map(e => {
+                  const exactBadge = e.startWave
+                    ? ' <span class="badge badge-open" style="font-size:11px; padding:1px 6px; margin-left:4px;">⏱️ ' + escapeHtmlClient(e.startWave) + '</span>'
+                    : '';
+                  return '<li>' + formatWaveAthletesDisplay(e) + exactBadge + '</li>';
+                }).join('') +
+              '</ul>';
+            }
+
+            rowsHtml += '<tr class="' + (matchedAthletes.length === 0 ? 'empty-div-row' : '') + '">' +
+              '<td class="summary-window-cell">' + escapeHtmlClient(w.windowText) + '</td>' +
+              '<td class="summary-div-cell"><span class="' + getDivisionPillClass(w.division) + '">' + escapeHtmlClient(w.division) + '</span></td>' +
+              '<td>' + athletesCellHtml + '</td>' +
+            '</tr>';
+          });
+
+          if (unmatched.length > 0) {
+            visibleRowCount++;
+            rowsHtml += '<tr>' +
+              '<td class="summary-window-cell">TBD</td>' +
+              '<td class="summary-div-cell"><span class="div-pill">Other</span></td>' +
+              '<td><ul class="summary-athlete-list">' +
+                unmatched.map(e => '<li>' + formatWaveAthletesDisplay(e) + ' <span style="color:var(--muted); font-size:12px;">(' + escapeHtmlClient(e.division) + ')</span></li>').join('') +
+              '</ul></td>' +
+            '</tr>';
+          }
+
+          if (visibleRowCount === 0) return;
+
+          html += '<div class="race-day-card">' +
+            '<div class="race-day-header">' +
+              '<h3 class="race-day-title">📅 ' + escapeHtmlClient(meta.full) + '</h3>' +
+              '<span class="badge badge-slotted">' + dayEntries.length + (dayEntries.length === 1 ? ' F45 entry' : ' F45 entries') + '</span>' +
+            '</div>' +
+            '<div class="summary-table-wrap">' +
+              '<table class="summary-table">' +
+                '<thead><tr><th>Wave Window</th><th>Division</th><th>F45 Morgan Hill Athletes</th></tr></thead>' +
+                '<tbody>' + rowsHtml + '</tbody>' +
+              '</table>' +
+            '</div>' +
+          '</div>';
+        });
+
+        container.innerHTML = html || '<div class="session-card"><div class="session-body" style="text-align:center; color:#6b7280; padding:28px;">No division wave schedule found.</div></div>';
       }
 
       function setRaceDayFilter(day) {
@@ -2987,6 +3201,7 @@
         const travelBadge = document.getElementById('travelCountBadge');
         if (travelBadge) travelBadge.textContent = String(travelEntries.length);
 
+        renderRaceSummary();
         renderRaceWaves();
         renderRaceTravel();
       }
