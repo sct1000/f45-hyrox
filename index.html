@@ -1253,7 +1253,7 @@
             Day-by-day HYROX Anaheim 2026 division wave windows &amp; F45 Morgan Hill athletes.
           </div>
           <div class="banner-actions">
-            <button type="button" id="btnToggleEmptyDivs" class="btn btn-outline btn-sm" onclick="toggleSummaryEmptyDivs()">Hide Empty Divisions</button>
+            <button type="button" id="btnToggleEmptyDivs" class="btn btn-outline btn-sm" onclick="toggleSummaryEmptyDivs()">Show All Divisions</button>
           </div>
         </div>
         <div id="raceSummaryContainer"></div>
@@ -3043,7 +3043,7 @@
         return callApi(action, payload);
       }
 
-      let SUMMARY_HIDE_EMPTY = false;
+      let SUMMARY_HIDE_EMPTY = true;
 
       function switchRaceSubtab(subtab, updateUrl = true) {
         const nextSub = (subtab === 'travel' || subtab === 'summary') ? subtab : 'waves';
