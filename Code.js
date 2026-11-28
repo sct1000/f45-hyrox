@@ -17,6 +17,7 @@ const SETTINGS = {
   TRAINING_TAB: 'TRAINING SESSIONS',
   TRAINING_TAB_GID: '728305493',
   RACE_WAVES_TAB: 'Hyrox Anaheim 2026 times',
+  RACE_WAVE_SCHEDULE_TAB: 'Hyrox Anaheim 2026 Wave Schedule',
   RACE_TRAVEL_TAB: 'Travel ✈️ Hyrox Anaheim 2026!! ',
   TEST_SPREADSHEET_ID: '1KZtKRFMQXrjFlcfSRrViLlp-48SOJIyzenV5ru58Ez4',
   CONFIG_TAB: '_Strava_Athletes_Config',
@@ -2379,6 +2380,63 @@ function renderUnifiedWebApp(initialTab, useTestSheet) {
         'Sunday': { short: 'Sun 12/6', full: 'Sunday, Dec 6' }
       };
 
+      const DEFAULT_ANAHEIM_WAVE_WINDOWS_CLIENT = [
+        { day: 'Thursday', division: 'Mens Open', startTime: '8:00 AM', endTime: '9:30 AM', windowText: '8:00 AM - 9:30 AM', startMins: 480 },
+        { day: 'Thursday', division: 'Mens Doubles Open', startTime: '10:00 AM', endTime: '12:00 PM', windowText: '10:00 AM - 12:00 PM', startMins: 600 },
+        { day: 'Thursday', division: 'Womens Doubles Open', startTime: '12:30 PM', endTime: '3:30 PM', windowText: '12:30 PM - 3:30 PM', startMins: 750 },
+        { day: 'Thursday', division: 'Womens Open', startTime: '3:40 PM', endTime: '6:00 PM', windowText: '3:40 PM - 6:00 PM', startMins: 940 },
+        { day: 'Thursday', division: 'Mixed Doubles Open', startTime: '6:30 PM', endTime: '8:30 PM', windowText: '6:30 PM - 8:30 PM', startMins: 1110 },
+        { day: 'Friday', division: 'Mens Open', startTime: '8:00 AM', endTime: '8:50 AM', windowText: '8:00 AM - 8:50 AM', startMins: 480 },
+        { day: 'Friday', division: 'Mens Pro', startTime: '9:30 AM', endTime: '10:50 AM', windowText: '9:30 AM - 10:50 AM', startMins: 570 },
+        { day: 'Friday', division: 'Womens Pro', startTime: '11:20 AM', endTime: '12:10 PM', windowText: '11:20 AM - 12:10 PM', startMins: 680 },
+        { day: 'Friday', division: 'Mens Doubles Open', startTime: '12:40 PM', endTime: '1:40 PM', windowText: '12:40 PM - 1:40 PM', startMins: 760 },
+        { day: 'Friday', division: 'Mixed Doubles Open', startTime: '2:10 PM', endTime: '3:10 PM', windowText: '2:10 PM - 3:10 PM', startMins: 850 },
+        { day: 'Friday', division: 'Womens Doubles Open', startTime: '3:40 PM', endTime: '5:00 PM', windowText: '3:40 PM - 5:00 PM', startMins: 940 },
+        { day: 'Friday', division: 'Womens Open', startTime: '5:10 PM', endTime: '6:20 PM', windowText: '5:10 PM - 6:20 PM', startMins: 1030 },
+        { day: 'Friday', division: 'Mens Relay', startTime: '6:50 PM', endTime: '7:10 PM', windowText: '6:50 PM - 7:10 PM', startMins: 1130 },
+        { day: 'Friday', division: 'Mixed Relay', startTime: '7:30 PM', endTime: '7:50 PM', windowText: '7:30 PM - 7:50 PM', startMins: 1170 },
+        { day: 'Friday', division: 'Womens Relay', startTime: '8:10 PM', endTime: '8:30 PM', windowText: '8:10 PM - 8:30 PM', startMins: 1210 },
+        { day: 'Saturday', division: 'Mens Open', startTime: '8:00 AM', endTime: '12:40 PM', windowText: '8:00 AM - 12:40 PM', startMins: 480 },
+        { day: 'Saturday', division: 'Mixed Doubles Open', startTime: '1:00 PM', endTime: '5:50 PM', windowText: '1:00 PM - 5:50 PM', startMins: 780 },
+        { day: 'Saturday', division: 'Womens Doubles Pro', startTime: '6:00 PM', endTime: '7:10 PM', windowText: '6:00 PM - 7:10 PM', startMins: 1080 },
+        { day: 'Saturday', division: 'Mens Doubles Pro', startTime: '7:20 PM', endTime: '8:50 PM', windowText: '7:20 PM - 8:50 PM', startMins: 1160 },
+        { day: 'Sunday', division: 'Womens Doubles Open', startTime: '8:00 AM', endTime: '12:00 PM', windowText: '8:00 AM - 12:00 PM', startMins: 480 },
+        { day: 'Sunday', division: 'Womens Open', startTime: '12:20 PM', endTime: '3:50 PM', windowText: '12:20 PM - 3:50 PM', startMins: 740 },
+        { day: 'Sunday', division: 'Mens Doubles Open', startTime: '4:00 PM', endTime: '8:00 PM', windowText: '4:00 PM - 8:00 PM', startMins: 960 }
+      ];
+
+      function canonicalizeWaveDivisionClient(rawDivision, partner1, partner2) {
+        const d = String(rawDivision || '').toLowerCase().replace(/[^a-z0-9\\s]/g, ' ').replace(/\\s+/g, ' ').trim();
+        const hasP1 = Boolean(String(partner1 || '').trim());
+        const hasP2 = Boolean(String(partner2 || '').trim());
+        const isRelay = d.includes('relay') || hasP2;
+        const isDoubles = !isRelay && (d.includes('double') || hasP1);
+        const isPro = d.includes('pro');
+        let gender = 'womens';
+        if (d.includes('mix')) gender = 'mixed';
+        else if (/\\bmen/.test(d) && !/\\bwomen/.test(d)) gender = 'mens';
+        else if (/\\bwomen/.test(d)) gender = 'womens';
+        if (isRelay) return gender + ' relay';
+        if (isDoubles) return gender + ' doubles ' + (isPro ? 'pro' : 'open');
+        return gender + ' ' + (isPro ? 'pro' : 'open');
+      }
+
+      function resolveEntryWaveWindowClient(entry, waveWindows) {
+        if (entry && entry.estWindow && typeof entry.estStartMins === 'number' && entry.estStartMins < 9999) {
+          return { windowText: entry.estWindow, startMins: entry.estStartMins };
+        }
+        const list = (Array.isArray(waveWindows) && waveWindows.length > 0) ? waveWindows : DEFAULT_ANAHEIM_WAVE_WINDOWS_CLIENT;
+        const day = String((entry && entry.day) || 'Thursday').trim();
+        const targetKey = canonicalizeWaveDivisionClient(entry && entry.division, entry && entry.partner1, entry && entry.partner2);
+        const dayMatches = list.filter(w => String(w.day || '').trim().toLowerCase() === day.toLowerCase());
+        const exact = dayMatches.find(w => canonicalizeWaveDivisionClient(w.division, '', '') === targetKey);
+        if (exact) return { windowText: exact.windowText, startMins: exact.startMins };
+        const baseKey = targetKey.replace(/\\s+(open|pro)$/, '');
+        const baseMatch = dayMatches.find(w => canonicalizeWaveDivisionClient(w.division, '', '').replace(/\\s+(open|pro)$/, '') === baseKey);
+        if (baseMatch) return { windowText: baseMatch.windowText, startMins: baseMatch.startMins };
+        return { windowText: '', startMins: 9999 };
+      }
+
       const DINNER_SHORT_LABELS = {
         'Thurs Dinner': '🍽️ Thu 12/3',
         'Friday Dinner': '🍽️ Fri 12/4',
@@ -2522,6 +2580,9 @@ function renderUnifiedWebApp(initialTab, useTestSheet) {
         }
 
         const activeDays = RACE_DAY_FILTER === 'ALL' ? days : [RACE_DAY_FILTER];
+        const waveWindows = (waveData && Array.isArray(waveData.waveWindows) && waveData.waveWindows.length > 0)
+          ? waveData.waveWindows
+          : DEFAULT_ANAHEIM_WAVE_WINDOWS_CLIENT;
         let html = '';
 
         activeDays.forEach(d => {
@@ -2529,9 +2590,14 @@ function renderUnifiedWebApp(initialTab, useTestSheet) {
           if (dayEntries.length === 0) return;
 
           const sorted = dayEntries.slice().sort((a, b) => {
-            const ma = typeof a.startMins === 'number' ? a.startMins : 9999;
-            const mb = typeof b.startMins === 'number' ? b.startMins : 9999;
-            if (ma !== mb) return ma - mb;
+            const winA = resolveEntryWaveWindowClient(a, waveWindows);
+            const winB = resolveEntryWaveWindowClient(b, waveWindows);
+            const hasA = Boolean(a.startWave) && typeof a.startMins === 'number' && a.startMins < 9999;
+            const hasB = Boolean(b.startWave) && typeof b.startMins === 'number' && b.startMins < 9999;
+            const effA = hasA ? a.startMins : winA.startMins;
+            const effB = hasB ? b.startMins : winB.startMins;
+            if (effA !== effB) return effA - effB;
+            if (hasA !== hasB) return hasA ? -1 : 1;
             return (a.rowNumber || 0) - (b.rowNumber || 0);
           });
 
@@ -2542,15 +2608,21 @@ function renderUnifiedWebApp(initialTab, useTestSheet) {
           html += '<div class="race-day-header">';
           html += '<h3 class="race-day-title">📅 ' + escapeHtmlClient(meta.full) + '</h3>';
           html += '<span class="badge badge-slotted">' + sorted.length + (sorted.length === 1 ? ' entry' : ' entries') +
-            (withTimeCount > 0 ? ' • ' + withTimeCount + ' w/ wave time' : '') + '</span>';
+            (withTimeCount > 0 ? ' • ' + withTimeCount + ' exact' : ' • sorted by division wave window') + '</span>';
           html += '</div>';
           html += '<div class="wave-list">';
 
           sorted.forEach(e => {
             const hasWave = Boolean(e.startWave);
-            const timeBtnHtml = hasWave
-              ? '<button type="button" class="wave-time-badge" title="Update wave time" onclick="openWaveModal(' + e.rowNumber + ', true)">⏱️ ' + escapeHtmlClient(e.startWave) + '</button>'
-              : '<button type="button" class="wave-time-badge unset" title="Add start wave time" onclick="openWaveModal(' + e.rowNumber + ', true)">+ Wave Time</button>';
+            const win = resolveEntryWaveWindowClient(e, waveWindows);
+            let timeBtnHtml = '';
+            if (hasWave) {
+              timeBtnHtml = '<button type="button" class="wave-time-badge" title="Update wave time" onclick="openWaveModal(' + e.rowNumber + ', true)">⏱️ ' + escapeHtmlClient(e.startWave) + '</button>';
+            } else if (win.windowText) {
+              timeBtnHtml = '<button type="button" class="wave-time-badge unset" title="Provisional division wave window — tap to set your exact start wave time" onclick="openWaveModal(' + e.rowNumber + ', true)">🕒 ~' + escapeHtmlClient(win.windowText) + '</button>';
+            } else {
+              timeBtnHtml = '<button type="button" class="wave-time-badge unset" title="Add start wave time" onclick="openWaveModal(' + e.rowNumber + ', true)">+ Wave Time</button>';
+            }
 
             html += '<div class="wave-row">';
             html += '<div class="wave-left">';
@@ -4801,6 +4873,143 @@ function getRaceWavesSheet(ss) {
   return getSheetByPattern(ss, SETTINGS.RACE_WAVES_TAB, /Hyrox\s+Anaheim\s+2026\s+times/i);
 }
 
+function getRaceWaveScheduleSheet(ss) {
+  return getSheetByPattern(ss, SETTINGS.RACE_WAVE_SCHEDULE_TAB, /Hyrox\s+Anaheim\s+2026\s+Wave\s+Schedule/i);
+}
+
+const DEFAULT_ANAHEIM_WAVE_WINDOWS = [
+  { day: 'Thursday', division: 'Mens Open', startTime: '8:00 AM', endTime: '9:30 AM', windowText: '8:00 AM - 9:30 AM', startMins: 480 },
+  { day: 'Thursday', division: 'Mens Doubles Open', startTime: '10:00 AM', endTime: '12:00 PM', windowText: '10:00 AM - 12:00 PM', startMins: 600 },
+  { day: 'Thursday', division: 'Womens Doubles Open', startTime: '12:30 PM', endTime: '3:30 PM', windowText: '12:30 PM - 3:30 PM', startMins: 750 },
+  { day: 'Thursday', division: 'Womens Open', startTime: '3:40 PM', endTime: '6:00 PM', windowText: '3:40 PM - 6:00 PM', startMins: 940 },
+  { day: 'Thursday', division: 'Mixed Doubles Open', startTime: '6:30 PM', endTime: '8:30 PM', windowText: '6:30 PM - 8:30 PM', startMins: 1110 },
+  { day: 'Friday', division: 'Mens Open', startTime: '8:00 AM', endTime: '8:50 AM', windowText: '8:00 AM - 8:50 AM', startMins: 480 },
+  { day: 'Friday', division: 'Mens Pro', startTime: '9:30 AM', endTime: '10:50 AM', windowText: '9:30 AM - 10:50 AM', startMins: 570 },
+  { day: 'Friday', division: 'Womens Pro', startTime: '11:20 AM', endTime: '12:10 PM', windowText: '11:20 AM - 12:10 PM', startMins: 680 },
+  { day: 'Friday', division: 'Mens Doubles Open', startTime: '12:40 PM', endTime: '1:40 PM', windowText: '12:40 PM - 1:40 PM', startMins: 760 },
+  { day: 'Friday', division: 'Mixed Doubles Open', startTime: '2:10 PM', endTime: '3:10 PM', windowText: '2:10 PM - 3:10 PM', startMins: 850 },
+  { day: 'Friday', division: 'Womens Doubles Open', startTime: '3:40 PM', endTime: '5:00 PM', windowText: '3:40 PM - 5:00 PM', startMins: 940 },
+  { day: 'Friday', division: 'Womens Open', startTime: '5:10 PM', endTime: '6:20 PM', windowText: '5:10 PM - 6:20 PM', startMins: 1030 },
+  { day: 'Friday', division: 'Mens Relay', startTime: '6:50 PM', endTime: '7:10 PM', windowText: '6:50 PM - 7:10 PM', startMins: 1130 },
+  { day: 'Friday', division: 'Mixed Relay', startTime: '7:30 PM', endTime: '7:50 PM', windowText: '7:30 PM - 7:50 PM', startMins: 1170 },
+  { day: 'Friday', division: 'Womens Relay', startTime: '8:10 PM', endTime: '8:30 PM', windowText: '8:10 PM - 8:30 PM', startMins: 1210 },
+  { day: 'Saturday', division: 'Mens Open', startTime: '8:00 AM', endTime: '12:40 PM', windowText: '8:00 AM - 12:40 PM', startMins: 480 },
+  { day: 'Saturday', division: 'Mixed Doubles Open', startTime: '1:00 PM', endTime: '5:50 PM', windowText: '1:00 PM - 5:50 PM', startMins: 780 },
+  { day: 'Saturday', division: 'Womens Doubles Pro', startTime: '6:00 PM', endTime: '7:10 PM', windowText: '6:00 PM - 7:10 PM', startMins: 1080 },
+  { day: 'Saturday', division: 'Mens Doubles Pro', startTime: '7:20 PM', endTime: '8:50 PM', windowText: '7:20 PM - 8:50 PM', startMins: 1160 },
+  { day: 'Sunday', division: 'Womens Doubles Open', startTime: '8:00 AM', endTime: '12:00 PM', windowText: '8:00 AM - 12:00 PM', startMins: 480 },
+  { day: 'Sunday', division: 'Womens Open', startTime: '12:20 PM', endTime: '3:50 PM', windowText: '12:20 PM - 3:50 PM', startMins: 740 },
+  { day: 'Sunday', division: 'Mens Doubles Open', startTime: '4:00 PM', endTime: '8:00 PM', windowText: '4:00 PM - 8:00 PM', startMins: 960 }
+];
+
+function canonicalizeWaveDivision(rawDivision, partner1, partner2) {
+  const d = String(rawDivision || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+  const hasP1 = Boolean(String(partner1 || '').trim());
+  const hasP2 = Boolean(String(partner2 || '').trim());
+
+  const isRelay = d.includes('relay') || hasP2;
+  const isDoubles = !isRelay && (d.includes('double') || hasP1);
+  const isPro = d.includes('pro');
+
+  let gender = 'womens';
+  if (d.includes('mix')) gender = 'mixed';
+  else if (/\bmen/.test(d) && !/\bwomen/.test(d)) gender = 'mens';
+  else if (/\bwomen/.test(d)) gender = 'womens';
+
+  if (isRelay) {
+    return `${gender} relay`;
+  }
+  if (isDoubles) {
+    return `${gender} doubles ${isPro ? 'pro' : 'open'}`;
+  }
+  return `${gender} ${isPro ? 'pro' : 'open'}`;
+}
+
+function getRaceWaveWindows(ss) {
+  const sheet = getRaceWaveScheduleSheet(ss);
+  if (!sheet) return DEFAULT_ANAHEIM_WAVE_WINDOWS;
+
+  const lastRow = sheet.getLastRow();
+  const maxCols = Math.max(6, sheet.getLastColumn());
+  if (lastRow < 2) return DEFAULT_ANAHEIM_WAVE_WINDOWS;
+
+  const scanRows = Math.min(10, lastRow);
+  const topRows = sheet.getRange(1, 1, scanRows, maxCols).getValues();
+  let headerRow = 1;
+  let bestScore = -1;
+  for (let r = 0; r < topRows.length; r++) {
+    let score = 0;
+    for (let c = 0; c < topRows[r].length; c++) {
+      const cell = String(topRows[r][c] || '').replace(/\s+/g, ' ').trim().toUpperCase();
+      if (cell === 'DAY' || cell === 'DIVISION' || cell.includes('START TIME') || cell.includes('END TIME') || cell.includes('WAVE WINDOW')) {
+        score++;
+      }
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      headerRow = r + 1;
+    }
+  }
+
+  if (bestScore < 2 || lastRow <= headerRow) return DEFAULT_ANAHEIM_WAVE_WINDOWS;
+
+  const headerVals = topRows[headerRow - 1] || [];
+  let dayCol = 1, divCol = 3, startCol = 4, endCol = 5, winCol = 6;
+  headerVals.forEach((raw, idx) => {
+    const h = String(raw || '').replace(/\s+/g, ' ').trim().toUpperCase();
+    const colNum = idx + 1;
+    if (h === 'DAY') dayCol = colNum;
+    else if (h === 'DIVISION') divCol = colNum;
+    else if (h.includes('START')) startCol = colNum;
+    else if (h.includes('END')) endCol = colNum;
+    else if (h.includes('WINDOW')) winCol = colNum;
+  });
+
+  const data = sheet.getRange(headerRow + 1, 1, lastRow - headerRow, maxCols).getValues();
+  const windows = [];
+  for (let i = 0; i < data.length; i++) {
+    const row = data[i];
+    const day = normalizeRaceDay(row[dayCol - 1]);
+    const division = String(row[divCol - 1] || '').trim();
+    if (!day || !division) continue;
+    if (/https?:\/\/|script\.google\.com/i.test(`${day} ${division}`)) continue;
+
+    const startParsed = parseAndFormatWaveTime(row[startCol - 1]);
+    const endParsed = parseAndFormatWaveTime(row[endCol - 1]);
+    const rawWin = String(row[winCol - 1] || '').trim();
+    const windowText = rawWin || (startParsed.startWave && endParsed.startWave ? `${startParsed.startWave} - ${endParsed.startWave}` : startParsed.startWave);
+
+    windows.push({
+      day: day,
+      division: division,
+      startTime: startParsed.startWave,
+      endTime: endParsed.startWave,
+      windowText: windowText,
+      startMins: startParsed.startMins
+    });
+  }
+
+  return windows.length > 0 ? windows : DEFAULT_ANAHEIM_WAVE_WINDOWS;
+}
+
+function matchWaveWindowForEntry(day, division, partner1, partner2, waveWindows) {
+  const list = Array.isArray(waveWindows) && waveWindows.length > 0 ? waveWindows : DEFAULT_ANAHEIM_WAVE_WINDOWS;
+  const normDay = normalizeRaceDay(day);
+  const targetKey = canonicalizeWaveDivision(division, partner1, partner2);
+
+  // 1. Exact (day, canonicalDivision) match
+  const dayMatches = list.filter(w => normalizeRaceDay(w.day) === normDay);
+  const exact = dayMatches.find(w => canonicalizeWaveDivision(w.division, '', '') === targetKey);
+  if (exact) return exact;
+
+  // 2. Fallback on same day: match ignoring Pro/Open distinction
+  const baseKey = targetKey.replace(/\s+(open|pro)$/, '');
+  const baseMatch = dayMatches.find(w => canonicalizeWaveDivision(w.division, '', '').replace(/\s+(open|pro)$/, '') === baseKey);
+  if (baseMatch) return baseMatch;
+
+  return null;
+}
+
 function getRaceTravelSheet(ss) {
   return getSheetByPattern(ss, SETTINGS.RACE_TRAVEL_TAB, /Travel.*Anaheim.*2026/i);
 }
@@ -4918,8 +5127,9 @@ function findRaceWavesColumns(sheet) {
  */
 function getRaceWavesState(ss) {
   const sheet = getRaceWavesSheet(ss);
+  const waveWindows = getRaceWaveWindows(ss);
   if (!sheet) {
-    return { entries: [], days: RACE_DAYS_ORDER };
+    return { entries: [], days: RACE_DAYS_ORDER, waveWindows: waveWindows };
   }
 
   const cols = findRaceWavesColumns(sheet);
@@ -4944,11 +5154,18 @@ function getRaceWavesState(ss) {
       if (!name && !division && !waveParsed.startWave && !partner1) continue;
       if (/https?:\/\/|script\.google\.com/i.test(`${day} ${name}`)) continue;
 
+      const normDay = day || 'Thursday';
+      const matchedWin = matchWaveWindowForEntry(normDay, division, partner1, partner2, waveWindows);
+
       entries.push({
         rowNumber: rowNumber,
-        day: day || 'Thursday',
+        day: normDay,
         startWave: waveParsed.startWave,
         startMins: waveParsed.startMins,
+        estWindow: matchedWin ? matchedWin.windowText : '',
+        estStart: matchedWin ? matchedWin.startTime : '',
+        estEnd: matchedWin ? matchedWin.endTime : '',
+        estStartMins: matchedWin ? matchedWin.startMins : 9999,
         division: division,
         name: name,
         partner1: partner1,
@@ -4960,7 +5177,8 @@ function getRaceWavesState(ss) {
 
   return {
     entries: entries,
-    days: RACE_DAYS_ORDER
+    days: RACE_DAYS_ORDER,
+    waveWindows: waveWindows
   };
 }
 
