@@ -1855,8 +1855,10 @@
 
         const path = String(window.location.pathname || '').replace(/\/+$/, '').toLowerCase();
         if (path.endsWith('/strava')) return 'strava';
-        if (path.endsWith('/race') || path.endsWith('/anaheim') || path.endsWith('/waves') || path.endsWith('/travel')) {
+        if (path.endsWith('/race') || path.endsWith('/anaheim') || path.endsWith('/waves') || path.endsWith('/travel') || path.endsWith('/summary')) {
           if (path.endsWith('/travel')) RACE_SUBTAB = 'travel';
+          if (path.endsWith('/summary')) RACE_SUBTAB = 'summary';
+          if (path.endsWith('/waves')) RACE_SUBTAB = 'waves';
           return 'race';
         }
         if (path.endsWith('/training')) return 'training';
@@ -1977,7 +1979,7 @@
         if (typeof window.history === 'undefined' || !window.history.replaceState) return;
         try {
           const url = new URL(window.location.href);
-          url.pathname = url.pathname.replace(/\/(strava|training|race|anaheim|waves|travel)\/?$/i, '/');
+          url.pathname = url.pathname.replace(/\/(strava|training|race|anaheim|waves|travel|summary)\/?$/i, '/');
           url.searchParams.delete('page');
           url.searchParams.delete('tab');
           url.searchParams.delete('strava');
@@ -1985,13 +1987,15 @@
           url.searchParams.delete('race');
           url.searchParams.delete('waves');
           url.searchParams.delete('travel');
+          url.searchParams.delete('summary');
           url.searchParams.delete('anaheim');
-          url.hash = '#' + normalizedTab;
+          const canonicalAnchor = normalizedTab === 'race' ? (RACE_SUBTAB || 'waves') : normalizedTab;
+          url.hash = '#' + canonicalAnchor;
           if (url.href !== window.location.href) {
             if (pushHistory && window.history.pushState) {
-              window.history.pushState({ tab: normalizedTab }, '', url.toString());
+              window.history.pushState({ tab: normalizedTab, subtab: RACE_SUBTAB }, '', url.toString());
             } else {
-              window.history.replaceState({ tab: normalizedTab }, '', url.toString());
+              window.history.replaceState({ tab: normalizedTab, subtab: RACE_SUBTAB }, '', url.toString());
             }
           }
         } catch (e) {}
@@ -3041,8 +3045,10 @@
 
       let SUMMARY_HIDE_EMPTY = false;
 
-      function switchRaceSubtab(subtab) {
-        RACE_SUBTAB = (subtab === 'travel' || subtab === 'summary') ? subtab : 'waves';
+      function switchRaceSubtab(subtab, updateUrl = true) {
+        const nextSub = (subtab === 'travel' || subtab === 'summary') ? subtab : 'waves';
+        const changed = RACE_SUBTAB !== nextSub;
+        RACE_SUBTAB = nextSub;
         const btnSummary = document.getElementById('subtabBtnSummary');
         const btnWaves = document.getElementById('subtabBtnWaves');
         const btnTravel = document.getElementById('subtabBtnTravel');
@@ -3055,6 +3061,9 @@
         if (viewSummary) viewSummary.style.display = RACE_SUBTAB === 'summary' ? 'block' : 'none';
         if (viewWaves) viewWaves.style.display = RACE_SUBTAB === 'waves' ? 'block' : 'none';
         if (viewTravel) viewTravel.style.display = RACE_SUBTAB === 'travel' ? 'block' : 'none';
+        if (updateUrl && ACTIVE_TAB === 'race') {
+          syncCanonicalUrl('race', changed);
+        }
       }
 
       function toggleSummaryEmptyDivs() {
