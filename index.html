@@ -3138,7 +3138,7 @@
             } else if (win.windowText) {
               timeBtnHtml = '<button type="button" class="wave-time-badge est" title="Provisional division wave window — tap to set your exact start wave time" onclick="openWaveModal(' + e.rowNumber + ', true)">' +
                 '<span class="est-time">🕒 ~' + escapeHtmlClient(win.windowText) + '</span>' +
-                '<span class="est-sub">Est. Window • + Exact Time</span>' +
+                '<span class="est-sub">Estimated: Click to assign time</span>' +
               '</button>';
             } else {
               timeBtnHtml = '<button type="button" class="wave-time-badge unset" title="Add start wave time" onclick="openWaveModal(' + e.rowNumber + ', true)">+ Wave Time</button>';
