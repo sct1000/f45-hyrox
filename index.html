@@ -472,6 +472,10 @@
         font-size: 13px;
         color: #d1d5db;
         margin: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        line-height: 1.35;
       }
       .race-hero-select {
         appearance: none;
@@ -1246,7 +1250,7 @@
       <div class="race-hero">
         <div>
           <h2 id="raceHeroTitle" class="race-hero-title">🏁 HYROX Anaheim 2026</h2>
-          <p id="raceHeroSub" class="race-hero-sub">📅 Thu Dec 3 – Sun Dec 6, 2026 • 📍 Anaheim Convention Center</p>
+          <div id="raceHeroSub" class="race-hero-sub"><div>📅 Thu Dec 3 – Sun Dec 6, 2026</div><div>📍 Anaheim Convention Center</div></div>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
           <select id="raceSelectorSelect" class="race-hero-select" aria-label="Select Race" onchange="selectRaceEvent(this.value)"></select>
@@ -3310,7 +3314,11 @@
         const heroTitle = document.getElementById('raceHeroTitle');
         const heroSub = document.getElementById('raceHeroSub');
         if (heroTitle) heroTitle.textContent = '🏁 ' + (activeRace.name || 'HYROX Race');
-        if (heroSub) heroSub.textContent = '📅 ' + (activeRace.dateLabel || '') + (activeRace.venue ? ' • 📍 ' + activeRace.venue : '');
+        if (heroSub) {
+          heroSub.innerHTML =
+            (activeRace.dateLabel ? '<div>📅 ' + escapeHtmlClient(activeRace.dateLabel) + '</div>' : '') +
+            (activeRace.venue ? '<div>📍 ' + escapeHtmlClient(activeRace.venue) + '</div>' : '');
+        }
 
         // 3. Subtabs visibility (hide Travel if this race doesn't have a Travel tab yet)
         const subtabsBar = document.getElementById('raceSubtabsBar');
