@@ -473,6 +473,48 @@
         color: #d1d5db;
         margin: 0;
       }
+      .race-selector-bar {
+        display: flex;
+        gap: 6px;
+        overflow-x: auto;
+        padding-bottom: 6px;
+        margin-bottom: 10px;
+        -webkit-overflow-scrolling: touch;
+      }
+      .race-selector-pill {
+        border: 1px solid var(--border);
+        background: #fff;
+        color: var(--text);
+        padding: 7px 12px;
+        border-radius: 999px;
+        font-size: 12.5px;
+        font-weight: 700;
+        cursor: pointer;
+        white-space: nowrap;
+        min-height: 36px;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        touch-action: manipulation;
+        transition: all 0.15s;
+      }
+      .race-selector-pill.active {
+        background: var(--brand);
+        border-color: var(--brand);
+        color: #fff;
+        box-shadow: 0 2px 6px rgba(252, 76, 2, 0.25);
+      }
+      .race-selector-pill .pill-count {
+        font-size: 11px;
+        padding: 1px 6px;
+        border-radius: 999px;
+        background: rgba(17, 24, 39, 0.08);
+        color: var(--muted);
+      }
+      .race-selector-pill.active .pill-count {
+        background: rgba(255, 255, 255, 0.22);
+        color: #fff;
+      }
       .race-subtabs {
         display: grid;
         grid-template-columns: repeat(3, 1fr);
@@ -1168,7 +1210,7 @@
         </div>
         <div class="nav-tabs">
           <button id="tabBtnTraining" class="nav-tab active" onclick="switchTab('training')">🏋️ Training</button>
-          <button id="tabBtnRace" class="nav-tab" onclick="switchTab('race')">🏁 Anaheim 2026</button>
+          <button id="tabBtnRace" class="nav-tab" onclick="switchTab('race')">🏁 Races</button>
           <button id="tabBtnStrava" class="nav-tab" onclick="switchTab('strava')">⚡ Strava</button>
         </div>
       </div>
@@ -1223,19 +1265,21 @@
       </div>
     </div>
 
-    <!-- TAB 2: HYROX ANAHEIM 2026 RACE HUB -->
+    <!-- TAB 2: HYROX RACES HUB -->
     <div id="tabRace" class="container" style="display:none;">
+      <div id="raceSelectorBar" class="race-selector-bar"></div>
+
       <div class="race-hero">
         <div>
-          <h2 class="race-hero-title">🏁 HYROX Anaheim 2026</h2>
-          <p class="race-hero-sub">📅 Thu Dec 3 – Sun Dec 6, 2026 • 📍 Anaheim Convention Center</p>
+          <h2 id="raceHeroTitle" class="race-hero-title">🏁 HYROX Anaheim 2026</h2>
+          <p id="raceHeroSub" class="race-hero-sub">📅 Thu Dec 3 – Sun Dec 6, 2026 • 📍 Anaheim Convention Center</p>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <button class="btn btn-outline btn-sm" style="background:rgba(255,255,255,0.1); color:#fff; border-color:rgba(255,255,255,0.25);" onclick="refreshSessions()">🔄 Refresh</button>
         </div>
       </div>
 
-      <div class="race-subtabs">
+      <div id="raceSubtabsBar" class="race-subtabs">
         <button type="button" id="subtabBtnSummary" class="race-subtab" onclick="switchRaceSubtab('summary')">
           📋 Summary
         </button>
@@ -1250,8 +1294,8 @@
       <!-- SUB-VIEW 0: ONE-PAGER SUMMARY TABLES BY DAY & DIVISION -->
       <div id="raceSummaryView" style="display:none;">
         <div class="banner-bar">
-          <div style="font-size: 13px; color: var(--muted);">
-            Day-by-day HYROX Anaheim 2026 division wave windows &amp; F45 Morgan Hill athletes.
+          <div id="raceSummaryDesc" style="font-size: 13px; color: var(--muted);">
+            Day-by-day division wave windows &amp; F45 Morgan Hill athletes.
           </div>
           <div class="banner-actions">
             <button type="button" id="btnToggleEmptyDivs" class="btn btn-outline btn-sm" onclick="toggleSummaryEmptyDivs()">Show All Divisions</button>
@@ -1813,6 +1857,7 @@
 
       let RACE_SUBTAB = 'waves';
       let RACE_DAY_FILTER = 'ALL';
+      let ACTIVE_RACE_ID = (URL_PARAMS.get('event') || '').trim().toLowerCase() || '';
 
       function resolveTabFromLocation() {
         const hash = String(window.location.hash || '').replace(/^#\/?/, '').trim().toLowerCase();
@@ -1827,6 +1872,10 @@
         }
         if (hash === 'waves' || hash.startsWith('waves')) {
           RACE_SUBTAB = 'waves';
+          return 'race';
+        }
+        if (hash === 'vegas-2027' || hash === 'sandiego-2027' || hash === 'portland-2027' || hash === 'anaheim-2026') {
+          ACTIVE_RACE_ID = hash;
           return 'race';
         }
         if (hash === 'race' || hash.startsWith('race') || hash === 'anaheim' || hash.startsWith('anaheim')) {
@@ -3044,10 +3093,52 @@
         return callApi(action, payload);
       }
 
+      function getActiveRace() {
+        const races = Array.isArray(APP_STATE.races) && APP_STATE.races.length > 0 ? APP_STATE.races : null;
+        if (races) {
+          if (ACTIVE_RACE_ID) {
+            const match = races.find(r => r.id === ACTIVE_RACE_ID);
+            if (match) return match;
+          }
+          const defId = APP_STATE.defaultRaceId;
+          const defMatch = defId ? races.find(r => r.id === defId) : null;
+          const chosen = defMatch || races[0];
+          ACTIVE_RACE_ID = chosen.id;
+          return chosen;
+        }
+        return {
+          id: 'anaheim-2026',
+          name: 'HYROX Anaheim 2026',
+          shortName: 'Anaheim 2026',
+          dateLabel: 'Thu Dec 3 – Sun Dec 6, 2026',
+          venue: 'Anaheim Convention Center',
+          days: ['Thursday', 'Friday', 'Saturday', 'Sunday'],
+          dayLabels: { Thursday: 'Thu 12/3', Friday: 'Fri 12/4', Saturday: 'Sat 12/5', Sunday: 'Sun 12/6' },
+          timesTab: 'Hyrox Anaheim 2026 times',
+          hasSchedule: true,
+          hasTravel: true,
+          raceWaves: APP_STATE.raceWaves || { entries: [], days: ['Thursday', 'Friday', 'Saturday', 'Sunday'], waveWindows: [] },
+          raceTravel: APP_STATE.raceTravel || { entries: [], outboundDays: [], returnDays: [], dinnerLabels: [] }
+        };
+      }
+
+      function selectRaceEvent(eventId) {
+        ACTIVE_RACE_ID = String(eventId || '').trim().toLowerCase();
+        RACE_DAY_FILTER = 'ALL';
+        const race = getActiveRace();
+        if (!race.hasTravel && RACE_SUBTAB === 'travel') {
+          RACE_SUBTAB = 'waves';
+          switchRaceSubtab('waves', false);
+        }
+        renderRaceHub();
+      }
+
       let SUMMARY_HIDE_EMPTY = true;
 
       function switchRaceSubtab(subtab, updateUrl = true) {
-        const nextSub = (subtab === 'travel' || subtab === 'summary') ? subtab : 'waves';
+        const race = getActiveRace();
+        let nextSub = (subtab === 'travel' || subtab === 'summary') ? subtab : 'waves';
+        if (nextSub === 'travel' && !race.hasTravel) nextSub = 'waves';
         const changed = RACE_SUBTAB !== nextSub;
         RACE_SUBTAB = nextSub;
         const btnSummary = document.getElementById('subtabBtnSummary');
@@ -3090,12 +3181,25 @@
           return;
         }
 
-        const waveData = APP_STATE.raceWaves || { entries: [], days: ['Thursday', 'Friday', 'Saturday', 'Sunday'] };
+        const activeRace = getActiveRace();
+        const waveData = activeRace.raceWaves || { entries: [], days: activeRace.days || ['Thursday', 'Friday', 'Saturday', 'Sunday'] };
         const entries = waveData.entries || [];
-        const days = waveData.days || ['Thursday', 'Friday', 'Saturday', 'Sunday'];
+        const days = waveData.days || activeRace.days || ['Thursday', 'Friday', 'Saturday', 'Sunday'];
         const waveWindows = (waveData && Array.isArray(waveData.waveWindows) && waveData.waveWindows.length > 0)
           ? waveData.waveWindows
-          : DEFAULT_ANAHEIM_WAVE_WINDOWS_CLIENT;
+          : (activeRace.id === 'anaheim-2026' ? DEFAULT_ANAHEIM_WAVE_WINDOWS_CLIENT : []);
+
+        if (waveWindows.length === 0) {
+          let emptyHtml = '<div class="session-card"><div class="session-body" style="text-align:center; color:#6b7280; padding:26px;">' +
+            '<div style="font-size:15px; font-weight:700; color:var(--navy); margin-bottom:6px;">📋 ' + escapeHtmlClient(activeRace.name) + ' Division Wave Schedule TBD</div>' +
+            '<div style="font-size:13px;">Provisional division wave windows will appear here once HYROX publishes the schedule.</div>';
+          if (entries.length > 0) {
+            emptyHtml += '<div style="margin-top:12px;"><button type="button" class="btn btn-primary btn-sm" onclick="switchRaceSubtab(\'waves\')">View ' + entries.length + ' Registered Entries →</button></div>';
+          }
+          emptyHtml += '</div></div>';
+          container.innerHTML = emptyHtml;
+          return;
+        }
 
         let html = '';
         days.forEach(d => {
@@ -3196,7 +3300,8 @@
         const dl = document.getElementById('clubRosterDatalist');
         if (!dl) return;
         const nameSet = new Set(APP_STATE.roster || []);
-        const waves = (APP_STATE.raceWaves && APP_STATE.raceWaves.entries) || [];
+        const activeRace = getActiveRace();
+        const waves = (activeRace.raceWaves && activeRace.raceWaves.entries) || [];
         waves.forEach(w => {
           if (w.name) nameSet.add(w.name);
           if (w.partner1) nameSet.add(w.partner1);
@@ -3208,9 +3313,40 @@
       }
 
       function renderRaceHub() {
+        const activeRace = getActiveRace();
+        const races = Array.isArray(APP_STATE.races) && APP_STATE.races.length > 0 ? APP_STATE.races : [activeRace];
+
+        // 1. Race Selector Bar
+        const selBar = document.getElementById('raceSelectorBar');
+        if (selBar) {
+          selBar.innerHTML = races.map(r => {
+            const cnt = (r.raceWaves && r.raceWaves.entries) ? r.raceWaves.entries.length : 0;
+            const isAct = r.id === activeRace.id;
+            return '<button type="button" class="race-selector-pill ' + (isAct ? 'active' : '') + '" onclick="selectRaceEvent(\'' + escapeHtmlClient(r.id) + '\')">' +
+              '<span>' + escapeHtmlClient(r.shortName || r.name) + '</span>' +
+              '<span class="pill-count">' + cnt + '</span>' +
+            '</button>';
+          }).join('');
+        }
+
+        // 2. Hero Header
+        const heroTitle = document.getElementById('raceHeroTitle');
+        const heroSub = document.getElementById('raceHeroSub');
+        if (heroTitle) heroTitle.textContent = '🏁 ' + (activeRace.name || 'HYROX Race');
+        if (heroSub) heroSub.textContent = '📅 ' + (activeRace.dateLabel || '') + (activeRace.venue ? ' • 📍 ' + activeRace.venue : '');
+
+        // 3. Subtabs visibility (hide Travel if this race doesn't have a Travel tab yet)
+        const subtabsBar = document.getElementById('raceSubtabsBar');
+        const btnTravel = document.getElementById('subtabBtnTravel');
+        if (btnTravel) btnTravel.style.display = activeRace.hasTravel ? 'flex' : 'none';
+        if (subtabsBar) subtabsBar.style.gridTemplateColumns = activeRace.hasTravel ? 'repeat(3, 1fr)' : 'repeat(2, 1fr)';
+        if (!activeRace.hasTravel && RACE_SUBTAB === 'travel') {
+          switchRaceSubtab('waves', false);
+        }
+
         populateClubDatalist();
-        const waveEntries = (APP_STATE.raceWaves && APP_STATE.raceWaves.entries) || [];
-        const travelEntries = (APP_STATE.raceTravel && APP_STATE.raceTravel.entries) || [];
+        const waveEntries = (activeRace.raceWaves && activeRace.raceWaves.entries) || [];
+        const travelEntries = (activeRace.raceTravel && activeRace.raceTravel.entries) || [];
 
         const wavesBadge = document.getElementById('wavesCountBadge');
         if (wavesBadge) wavesBadge.textContent = String(waveEntries.length);
@@ -3244,9 +3380,11 @@
         const listEl = document.getElementById('raceWavesContainer');
         if (!pillsEl || !listEl) return;
 
-        const waveData = APP_STATE.raceWaves || { entries: [], days: ['Thursday', 'Friday', 'Saturday', 'Sunday'] };
+        const activeRace = getActiveRace();
+        const waveData = activeRace.raceWaves || { entries: [], days: activeRace.days || ['Thursday', 'Friday', 'Saturday', 'Sunday'] };
         const entries = waveData.entries || [];
-        const days = waveData.days || ['Thursday', 'Friday', 'Saturday', 'Sunday'];
+        const days = waveData.days || activeRace.days || ['Thursday', 'Friday', 'Saturday', 'Sunday'];
+        const dayLabels = activeRace.dayLabels || {};
 
         if (!HAS_LOADED_STATE && IS_LOADING) {
           pillsEl.innerHTML = '';
@@ -3280,11 +3418,11 @@
         let pillsHtml = '<button type="button" class="day-pill ' + (RACE_DAY_FILTER === 'ALL' ? 'active' : '') +
           '" onclick="setRaceDayFilter(\'ALL\')">All Days (' + countsByDay.ALL + ')</button>';
         days.forEach(d => {
-          const meta = DAY_META[d] || { short: d, full: d };
+          const shortLabel = dayLabels[d] || (DAY_META[d] ? DAY_META[d].short : d);
           const cnt = countsByDay[d] || 0;
           pillsHtml += '<button type="button" class="day-pill ' + (RACE_DAY_FILTER === d ? 'active' : '') +
             '" onclick="setRaceDayFilter(\'' + escapeHtmlClient(d) + '\')">' +
-            escapeHtmlClient(meta.short) + ' (' + cnt + ')</button>';
+            escapeHtmlClient(shortLabel) + ' (' + cnt + ')</button>';
         });
         pillsEl.innerHTML = pillsHtml;
 
@@ -3313,25 +3451,28 @@
         const activeDays = RACE_DAY_FILTER === 'ALL' ? days : [RACE_DAY_FILTER];
         const waveWindows = (waveData && Array.isArray(waveData.waveWindows) && waveData.waveWindows.length > 0)
           ? waveData.waveWindows
-          : DEFAULT_ANAHEIM_WAVE_WINDOWS_CLIENT;
+          : (activeRace.id === 'anaheim-2026' ? DEFAULT_ANAHEIM_WAVE_WINDOWS_CLIENT : []);
 
-        let html = '<details class="wave-schedule-details">' +
-          '<summary><span>📋 Official HYROX Anaheim 2026 Division Wave Windows (Thu–Sun)</span><span style="font-size:11px; color:var(--brand);">Tap to view ▾</span></summary>' +
-          '<div class="wave-schedule-grid">';
-        days.forEach(d => {
-          const dWins = waveWindows.filter(w => String(w.day || '').trim().toLowerCase() === d.toLowerCase());
-          if (dWins.length === 0) return;
-          const meta = DAY_META[d] || { short: d, full: d };
-          html += '<div class="wave-schedule-day-box"><h5>📅 ' + escapeHtmlClient(meta.full) + '</h5>';
-          dWins.forEach(w => {
-            html += '<div class="wave-schedule-item">' +
-              '<span style="color:var(--text); font-weight:600;">' + escapeHtmlClient(w.division) + '</span>' +
-              '<span style="color:var(--brand); font-weight:700; white-space:nowrap;">' + escapeHtmlClient(w.windowText) + '</span>' +
-            '</div>';
+        let html = '';
+        if (waveWindows.length > 0) {
+          html += '<details class="wave-schedule-details">' +
+            '<summary><span>📋 Official ' + escapeHtmlClient(activeRace.name) + ' Division Wave Windows</span><span style="font-size:11px; color:var(--brand);">Tap to view ▾</span></summary>' +
+            '<div class="wave-schedule-grid">';
+          days.forEach(d => {
+            const dWins = waveWindows.filter(w => String(w.day || '').trim().toLowerCase() === d.toLowerCase());
+            if (dWins.length === 0) return;
+            const meta = DAY_META[d] || { short: d, full: d };
+            html += '<div class="wave-schedule-day-box"><h5>📅 ' + escapeHtmlClient(dayLabels[d] ? (d + ' (' + dayLabels[d].replace(/^[A-Za-z]+\s*/, '') + ')') : meta.full) + '</h5>';
+            dWins.forEach(w => {
+              html += '<div class="wave-schedule-item">' +
+                '<span style="color:var(--text); font-weight:600;">' + escapeHtmlClient(w.division) + '</span>' +
+                '<span style="color:var(--brand); font-weight:700; white-space:nowrap;">' + escapeHtmlClient(w.windowText) + '</span>' +
+              '</div>';
+            });
+            html += '</div>';
           });
-          html += '</div>';
-        });
-        html += '</div></details>';
+          html += '</div></details>';
+        }
 
         activeDays.forEach(d => {
           const dayEntries = filtered.filter(e => e.day === d);
@@ -3438,7 +3579,8 @@
           return;
         }
 
-        const travelData = APP_STATE.raceTravel || {
+        const activeRace = getActiveRace();
+        const travelData = activeRace.raceTravel || {
           entries: [],
           outboundDays: ['Wednesday 12/2', 'Thursday 12/3', 'Friday 12/4', 'Saturday 12/5', 'Sunday 12/6'],
           returnDays: ['Thursday 12/3', 'Friday 12/4', 'Saturday 12/5', 'Sunday 12/6', 'Monday 12/7'],
@@ -3568,7 +3710,8 @@
       function populateWaveExistingDropdown(selectedRowNum) {
         const sel = document.getElementById('waveExistingSelect');
         if (!sel) return;
-        const entries = (APP_STATE.raceWaves && APP_STATE.raceWaves.entries) || [];
+        const activeRace = getActiveRace();
+        const entries = (activeRace.raceWaves && activeRace.raceWaves.entries) || [];
         let html = '<option value="NEW"' + (!selectedRowNum ? ' selected' : '') + '>➕ Add a New Race Entry</option>';
         entries.forEach(e => {
           const teamStr = [e.name, e.partner1, e.partner2, e.partner3].filter(Boolean).join(' & ');
@@ -3642,15 +3785,30 @@
       }
 
       function loadWaveEntryIntoModal(rowNumber, forceSetTimeMode) {
-        const entries = (APP_STATE.raceWaves && APP_STATE.raceWaves.entries) || [];
+        const activeRace = getActiveRace();
+        const entries = (activeRace.raceWaves && activeRace.raceWaves.entries) || [];
         const entry = entries.find(e => Number(e.rowNumber) === Number(rowNumber));
+        const daySel = document.getElementById('waveDaySelect');
+        if (daySel) {
+          const days = activeRace.days || ['Thursday', 'Friday', 'Saturday', 'Sunday'];
+          const dLabels = activeRace.dayLabels || {};
+          daySel.innerHTML = days.map(d => {
+            const lbl = dLabels[d] ? (d + ' (' + dLabels[d].replace(/^[A-Za-z]+\s*/, '') + ')') : d;
+            return '<option value="' + escapeHtmlClient(d) + '">' + escapeHtmlClient(lbl) + '</option>';
+          }).join('');
+        }
+        const subEl = document.querySelector('#waveModalBackdrop .sub');
+        if (subEl) subEl.innerHTML = 'Updates the <b>' + escapeHtmlClient(activeRace.timesTab || 'Race times') + '</b> sheet tab.';
 
         if (!entry) {
           WAVE_MODAL_CTX.rowNumber = null;
           WAVE_MODAL_CTX.originalName = '';
           WAVE_MODAL_CTX.originalDay = '';
           document.getElementById('waveModalTitle').textContent = '⏱️ Add New Race Entry';
-          document.getElementById('waveDaySelect').value = (RACE_DAY_FILTER !== 'ALL' ? RACE_DAY_FILTER : 'Thursday');
+          const defaultDay = (RACE_DAY_FILTER !== 'ALL' && (activeRace.days || []).includes(RACE_DAY_FILTER))
+            ? RACE_DAY_FILTER
+            : ((activeRace.days && activeRace.days[0]) || 'Thursday');
+          if (daySel) daySel.value = defaultDay;
           document.getElementById('waveDivisionSelect').value = 'Womens Open';
           document.getElementById('waveNameInput').value = '';
           document.getElementById('wavePartner1Input').value = '';
@@ -3741,7 +3899,9 @@
         btn.disabled = true;
         btn.textContent = 'Saving...';
 
+        const activeRace = getActiveRace();
         const payload = {
+          eventId: activeRace.id,
           rowNumber: WAVE_MODAL_CTX.rowNumber,
           originalName: WAVE_MODAL_CTX.originalName,
           originalDay: WAVE_MODAL_CTX.originalDay,
@@ -3773,8 +3933,9 @@
 
       function openDeleteWaveModal() {
         if (!WAVE_MODAL_CTX.rowNumber) return;
+        const activeRace = getActiveRace();
         document.getElementById('deleteWaveModalText').textContent =
-          'Remove "' + (WAVE_MODAL_CTX.originalName || 'this entry') + '" from the Hyrox Anaheim 2026 times sheet?';
+          'Remove "' + (WAVE_MODAL_CTX.originalName || 'this entry') + '" from the ' + (activeRace.timesTab || 'race times') + ' sheet?';
         const btn = document.getElementById('confirmDeleteWaveBtn');
         btn.disabled = false;
         btn.textContent = 'Yes, Delete';
@@ -3791,7 +3952,9 @@
         btn.disabled = true;
         btn.textContent = 'Deleting...';
 
+        const activeRace = getActiveRace();
         const payload = {
+          eventId: activeRace.id,
           rowNumber: WAVE_MODAL_CTX.rowNumber,
           name: WAVE_MODAL_CTX.originalName,
           day: WAVE_MODAL_CTX.originalDay,
@@ -3821,7 +3984,8 @@
       // ==========================================
 
       function populateTravelModalControls(selectedRowNum) {
-        const travelData = APP_STATE.raceTravel || {
+        const activeRace = getActiveRace();
+        const travelData = activeRace.raceTravel || {
           entries: [],
           outboundDays: ['Wednesday 12/2', 'Thursday 12/3', 'Friday 12/4', 'Saturday 12/5', 'Sunday 12/6'],
           returnDays: ['Thursday 12/3', 'Friday 12/4', 'Saturday 12/5', 'Sunday 12/6', 'Monday 12/7'],
@@ -3897,7 +4061,8 @@
       }
 
       function loadTravelEntryIntoModal(rowNumber) {
-        const entries = (APP_STATE.raceTravel && APP_STATE.raceTravel.entries) || [];
+        const activeRace = getActiveRace();
+        const entries = (activeRace.raceTravel && activeRace.raceTravel.entries) || [];
         const entry = entries.find(e => Number(e.rowNumber) === Number(rowNumber));
 
         if (!entry) {
@@ -3970,7 +4135,9 @@
         btn.disabled = true;
         btn.textContent = 'Saving...';
 
+        const activeRace = getActiveRace();
         const payload = {
+          eventId: activeRace.id,
           rowNumber: TRAVEL_MODAL_CTX.rowNumber,
           originalName: TRAVEL_MODAL_CTX.originalName,
           name: name,
@@ -4020,7 +4187,9 @@
         btn.disabled = true;
         btn.textContent = 'Deleting...';
 
+        const activeRace = getActiveRace();
         const payload = {
+          eventId: activeRace.id,
           rowNumber: TRAVEL_MODAL_CTX.rowNumber,
           name: TRAVEL_MODAL_CTX.originalName,
           coachEmail: getActiveCoachEmail(),

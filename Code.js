@@ -4436,11 +4436,17 @@ function getTrainingAppState(useTestSheet, claimedCoachEmail) {
     stravaClientId = String(PropertiesService.getScriptProperties().getProperty('STRAVA_CLIENT_ID') || '').trim();
   } catch (e) {}
 
+  const races = getAllRacesState(ss);
+  const defaultRaceId = getDefaultRaceId(races);
+  const defaultRace = races.find(r => r.id === defaultRaceId) || races[0] || null;
+
   return {
     sessions: sessions,
     roster: getClubRoster(ss),
-    raceWaves: getRaceWavesState(ss),
-    raceTravel: getRaceTravelState(ss),
+    races: races,
+    defaultRaceId: defaultRaceId,
+    raceWaves: defaultRace ? defaultRace.raceWaves : { entries: [], days: RACE_DAYS_ORDER, waveWindows: [] },
+    raceTravel: defaultRace && defaultRace.raceTravel ? defaultRace.raceTravel : { entries: [], outboundDays: DEFAULT_OUTBOUND_DAYS, returnDays: DEFAULT_RETURN_DAYS, dinnerLabels: DEFAULT_DINNER_LABELS },
     isCoach: isUserCoach(ss, claimedCoachEmail),
     detectedEmail: getDetectedUserEmail(),
     useTestSheet: Boolean(useTestSheet),
@@ -4869,12 +4875,126 @@ function getSheetByPattern(ss, exactName, regexPattern) {
   return null;
 }
 
-function getRaceWavesSheet(ss) {
-  return getSheetByPattern(ss, SETTINGS.RACE_WAVES_TAB, /Hyrox\s+Anaheim\s+2026\s+times/i);
+const RACE_EVENTS = [
+  {
+    id: 'anaheim-2026',
+    name: 'HYROX Anaheim 2026',
+    shortName: 'Anaheim 2026',
+    dateLabel: 'Thu Dec 3 – Sun Dec 6, 2026',
+    venue: 'Anaheim Convention Center',
+    endDateIso: '2026-12-07',
+    days: ['Thursday', 'Friday', 'Saturday', 'Sunday'],
+    dayLabels: { Thursday: 'Thu 12/3', Friday: 'Fri 12/4', Saturday: 'Sat 12/5', Sunday: 'Sun 12/6' },
+    timesTab: 'Hyrox Anaheim 2026 times',
+    timesPattern: /Hyrox\s+Anaheim\s+2026\s+times/i,
+    waveScheduleTab: 'Hyrox Anaheim 2026 Wave Schedule',
+    waveSchedulePattern: /Hyrox\s+Anaheim\s+2026\s+Wave\s+Schedule/i,
+    travelTab: 'Travel ✈️ Hyrox Anaheim 2026!! ',
+    travelPattern: /Travel.*Anaheim.*2026/i
+  },
+  {
+    id: 'vegas-2027',
+    name: 'HYROX Las Vegas 2027',
+    shortName: 'Las Vegas 2027',
+    dateLabel: 'Fri Mar 12 – Sun Mar 14, 2027',
+    venue: 'Las Vegas Convention Center',
+    endDateIso: '2027-03-15',
+    days: ['Friday', 'Saturday', 'Sunday'],
+    dayLabels: { Friday: 'Fri 3/12', Saturday: 'Sat 3/13', Sunday: 'Sun 3/14' },
+    timesTab: 'Hyrox Las Vegas 2027 times',
+    timesPattern: /Hyrox\s+Las\s+Vegas\s+2027\s+times/i,
+    waveScheduleTab: 'Hyrox Las Vegas 2027 Wave Schedule',
+    waveSchedulePattern: /Hyrox\s+Las\s+Vegas\s+2027\s+Wave\s+Schedule/i,
+    travelTab: 'Travel ✈️ Hyrox Las Vegas 2027',
+    travelPattern: /Travel.*Las\s+Vegas.*2027/i
+  },
+  {
+    id: 'sandiego-2027',
+    name: 'HYROX San Diego 2027',
+    shortName: 'San Diego 2027',
+    dateLabel: 'Thu May 13 – Sun May 16, 2027',
+    venue: 'San Diego Convention Center',
+    endDateIso: '2027-05-17',
+    days: ['Thursday', 'Friday', 'Saturday', 'Sunday'],
+    dayLabels: { Thursday: 'Thu 5/13', Friday: 'Fri 5/14', Saturday: 'Sat 5/15', Sunday: 'Sun 5/16' },
+    timesTab: 'Hyrox San Diego 2027 times',
+    timesPattern: /Hyrox\s+San\s+Diego\s+2027\s+times/i,
+    waveScheduleTab: 'Hyrox San Diego 2027 Wave Schedule',
+    waveSchedulePattern: /Hyrox\s+San\s+Diego\s+2027\s+Wave\s+Schedule/i,
+    travelTab: 'Travel ✈️ Hyrox San Diego 2027',
+    travelPattern: /Travel.*San\s+Diego.*2027/i
+  },
+  {
+    id: 'portland-2027',
+    name: 'HYROX Portland 2027',
+    shortName: 'Portland 2027',
+    dateLabel: 'Fri May 21 – Sun May 23, 2027',
+    venue: 'Oregon Convention Center',
+    endDateIso: '2027-05-24',
+    days: ['Friday', 'Saturday', 'Sunday'],
+    dayLabels: { Friday: 'Fri 5/21', Saturday: 'Sat 5/22', Sunday: 'Sun 5/23' },
+    timesTab: 'Hyrox Portland 2027 times',
+    timesPattern: /Hyrox\s+Portland\s+2027\s+times/i,
+    waveScheduleTab: 'Hyrox Portland 2027 Wave Schedule',
+    waveSchedulePattern: /Hyrox\s+Portland\s+2027\s+Wave\s+Schedule/i,
+    travelTab: 'Travel ✈️ Hyrox Portland 2027',
+    travelPattern: /Travel.*Portland.*2027/i
+  }
+];
+
+function getRaceConfig(eventId) {
+  const id = String(eventId || '').trim().toLowerCase();
+  if (id) {
+    const match = RACE_EVENTS.find(r => r.id === id);
+    if (match) return match;
+  }
+  return RACE_EVENTS[0];
 }
 
-function getRaceWaveScheduleSheet(ss) {
-  return getSheetByPattern(ss, SETTINGS.RACE_WAVE_SCHEDULE_TAB, /Hyrox\s+Anaheim\s+2026\s+Wave\s+Schedule/i);
+function getDefaultRaceId(races) {
+  const list = Array.isArray(races) && races.length > 0 ? races : RACE_EVENTS;
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  const todayIso = `${y}-${m}-${d}`;
+  const upcoming = list.find(r => r.endDateIso && r.endDateIso >= todayIso);
+  return upcoming ? upcoming.id : list[0].id;
+}
+
+function getAllRacesState(ss) {
+  return RACE_EVENTS.map(cfg => {
+    const timesSheet = getRaceWavesSheet(ss, cfg);
+    const schedSheet = getRaceWaveScheduleSheet(ss, cfg);
+    const travelSheet = getRaceTravelSheet(ss, cfg);
+    const hasSchedule = Boolean(schedSheet) || cfg.id === 'anaheim-2026';
+    const hasTravel = Boolean(travelSheet);
+    return {
+      id: cfg.id,
+      name: cfg.name,
+      shortName: cfg.shortName,
+      dateLabel: cfg.dateLabel,
+      venue: cfg.venue,
+      endDateIso: cfg.endDateIso,
+      days: cfg.days,
+      dayLabels: cfg.dayLabels || {},
+      timesTab: timesSheet ? timesSheet.getName() : cfg.timesTab,
+      hasSchedule: hasSchedule,
+      hasTravel: hasTravel,
+      raceWaves: getRaceWavesState(ss, cfg),
+      raceTravel: hasTravel ? getRaceTravelState(ss, cfg) : { entries: [], outboundDays: [], returnDays: [], dinnerLabels: [] }
+    };
+  });
+}
+
+function getRaceWavesSheet(ss, raceCfg) {
+  const cfg = raceCfg || RACE_EVENTS[0];
+  return getSheetByPattern(ss, cfg.timesTab, cfg.timesPattern);
+}
+
+function getRaceWaveScheduleSheet(ss, raceCfg) {
+  const cfg = raceCfg || RACE_EVENTS[0];
+  return getSheetByPattern(ss, cfg.waveScheduleTab, cfg.waveSchedulePattern);
 }
 
 const DEFAULT_ANAHEIM_WAVE_WINDOWS = [
@@ -4925,13 +5045,14 @@ function canonicalizeWaveDivision(rawDivision, partner1, partner2) {
   return `${gender} ${isPro ? 'pro' : 'open'}`;
 }
 
-function getRaceWaveWindows(ss) {
-  const sheet = getRaceWaveScheduleSheet(ss);
-  if (!sheet) return DEFAULT_ANAHEIM_WAVE_WINDOWS;
+function getRaceWaveWindows(ss, raceCfg) {
+  const cfg = raceCfg || RACE_EVENTS[0];
+  const sheet = getRaceWaveScheduleSheet(ss, cfg);
+  if (!sheet) return cfg.id === 'anaheim-2026' ? DEFAULT_ANAHEIM_WAVE_WINDOWS : [];
 
   const lastRow = sheet.getLastRow();
   const maxCols = Math.max(6, sheet.getLastColumn());
-  if (lastRow < 2) return DEFAULT_ANAHEIM_WAVE_WINDOWS;
+  if (lastRow < 2) return cfg.id === 'anaheim-2026' ? DEFAULT_ANAHEIM_WAVE_WINDOWS : [];
 
   const scanRows = Math.min(10, lastRow);
   const topRows = sheet.getRange(1, 1, scanRows, maxCols).getValues();
@@ -4989,11 +5110,12 @@ function getRaceWaveWindows(ss) {
     });
   }
 
-  return windows.length > 0 ? windows : DEFAULT_ANAHEIM_WAVE_WINDOWS;
+  return windows.length > 0 ? windows : (cfg.id === 'anaheim-2026' ? DEFAULT_ANAHEIM_WAVE_WINDOWS : []);
 }
 
 function matchWaveWindowForEntry(day, division, partner1, partner2, waveWindows) {
-  const list = Array.isArray(waveWindows) && waveWindows.length > 0 ? waveWindows : DEFAULT_ANAHEIM_WAVE_WINDOWS;
+  const list = Array.isArray(waveWindows) ? waveWindows : [];
+  if (list.length === 0) return null;
   const normDay = normalizeRaceDay(day);
   const targetKey = canonicalizeWaveDivision(division, partner1, partner2);
 
@@ -5010,8 +5132,9 @@ function matchWaveWindowForEntry(day, division, partner1, partner2, waveWindows)
   return null;
 }
 
-function getRaceTravelSheet(ss) {
-  return getSheetByPattern(ss, SETTINGS.RACE_TRAVEL_TAB, /Travel.*Anaheim.*2026/i);
+function getRaceTravelSheet(ss, raceCfg) {
+  const cfg = raceCfg || RACE_EVENTS[0];
+  return getSheetByPattern(ss, cfg.travelTab, cfg.travelPattern);
 }
 
 function normalizeRaceDay(rawDay) {
@@ -5127,11 +5250,13 @@ function findRaceWavesColumns(sheet) {
 /**
  * Reads all race wave entries from 'Hyrox Anaheim 2026 times'
  */
-function getRaceWavesState(ss) {
-  const sheet = getRaceWavesSheet(ss);
-  const waveWindows = getRaceWaveWindows(ss);
+function getRaceWavesState(ss, raceCfg) {
+  const cfg = raceCfg || RACE_EVENTS[0];
+  const sheet = getRaceWavesSheet(ss, cfg);
+  const waveWindows = getRaceWaveWindows(ss, cfg);
+  const raceDays = (cfg && Array.isArray(cfg.days) && cfg.days.length > 0) ? cfg.days : RACE_DAYS_ORDER;
   if (!sheet) {
-    return { entries: [], days: RACE_DAYS_ORDER, waveWindows: waveWindows };
+    return { entries: [], days: raceDays, waveWindows: waveWindows };
   }
 
   const cols = findRaceWavesColumns(sheet);
@@ -5198,7 +5323,7 @@ function getRaceWavesState(ss) {
 
   return {
     entries: entries,
-    days: RACE_DAYS_ORDER,
+    days: raceDays,
     waveWindows: waveWindows
   };
 }
@@ -5245,10 +5370,11 @@ function saveRaceWaveEntry(payload) {
   lock.waitLock(15000);
   try {
     const useTestSheet = Boolean(payload && payload.useTestSheet);
+    const raceCfg = getRaceConfig(payload && payload.eventId);
     const ss = getSpreadsheetForMode(useTestSheet);
-    const sheet = getRaceWavesSheet(ss);
+    const sheet = getRaceWavesSheet(ss, raceCfg);
     if (!sheet) {
-      throw new Error('Could not find the "Hyrox Anaheim 2026 times" tab in the spreadsheet.');
+      throw new Error(`Could not find the "${raceCfg.timesTab}" tab in the spreadsheet.`);
     }
 
     const name = String((payload && payload.name) || '').trim();
@@ -5327,10 +5453,11 @@ function deleteRaceWaveEntry(payload) {
   lock.waitLock(15000);
   try {
     const useTestSheet = Boolean(payload && payload.useTestSheet);
+    const raceCfg = getRaceConfig(payload && payload.eventId);
     const ss = getSpreadsheetForMode(useTestSheet);
-    const sheet = getRaceWavesSheet(ss);
+    const sheet = getRaceWavesSheet(ss, raceCfg);
     if (!sheet) {
-      throw new Error('Could not find the "Hyrox Anaheim 2026 times" tab in the spreadsheet.');
+      throw new Error(`Could not find the "${raceCfg.timesTab}" tab in the spreadsheet.`);
     }
 
     const cols = findRaceWavesColumns(sheet);
@@ -5458,8 +5585,9 @@ function isTruthyDinnerCell(val) {
 /**
  * Reads all athlete travel, hotel, and dinner rows from 'Travel ✈️ Hyrox Anaheim 2026!! '
  */
-function getRaceTravelState(ss) {
-  const sheet = getRaceTravelSheet(ss);
+function getRaceTravelState(ss, raceCfg) {
+  const cfg = raceCfg || RACE_EVENTS[0];
+  const sheet = getRaceTravelSheet(ss, cfg);
   if (!sheet) {
     return {
       entries: [],
@@ -5578,8 +5706,9 @@ function saveRaceTravelEntry(payload) {
   lock.waitLock(15000);
   try {
     const useTestSheet = Boolean(payload && payload.useTestSheet);
+    const raceCfg = getRaceConfig(payload && payload.eventId);
     const ss = getSpreadsheetForMode(useTestSheet);
-    const sheet = getRaceTravelSheet(ss);
+    const sheet = getRaceTravelSheet(ss, raceCfg);
     if (!sheet) {
       throw new Error('Could not find the "Travel ✈️ Hyrox Anaheim 2026!!" tab in the spreadsheet.');
     }
@@ -5674,8 +5803,9 @@ function deleteRaceTravelEntry(payload) {
   lock.waitLock(15000);
   try {
     const useTestSheet = Boolean(payload && payload.useTestSheet);
+    const raceCfg = getRaceConfig(payload && payload.eventId);
     const ss = getSpreadsheetForMode(useTestSheet);
-    const sheet = getRaceTravelSheet(ss);
+    const sheet = getRaceTravelSheet(ss, raceCfg);
     if (!sheet) {
       throw new Error('Could not find the "Travel ✈️ Hyrox Anaheim 2026!!" tab in the spreadsheet.');
     }
