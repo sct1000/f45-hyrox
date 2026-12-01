@@ -5104,7 +5104,8 @@ function findRaceWavesColumns(sheet) {
     nameCol: 4,
     partner1Col: 5,
     partner2Col: 6,
-    partner3Col: 7
+    partner3Col: 7,
+    trackingCol: 0
   };
 
   headerVals.forEach((raw, idx) => {
@@ -5117,6 +5118,7 @@ function findRaceWavesColumns(sheet) {
     else if (h.includes('PARTNER 2')) cols.partner2Col = colNum;
     else if (h.includes('PARTNER 3')) cols.partner3Col = colNum;
     else if (h.includes('DOUBLES') || h.includes('PARTNER')) cols.partner1Col = colNum;
+    else if (h.includes('TRACK') || h.includes('RESULT') || h.includes('LINK')) cols.trackingCol = colNum;
   });
 
   return cols;
@@ -5140,6 +5142,12 @@ function getRaceWavesState(ss) {
   if (lastRow > cols.headerRow) {
     const numRows = lastRow - cols.headerRow;
     const data = sheet.getRange(cols.headerRow + 1, 1, numRows, maxCol).getValues();
+    let richTracking = null;
+    if (cols.trackingCol > 0) {
+      try {
+        richTracking = sheet.getRange(cols.headerRow + 1, cols.trackingCol, numRows, 1).getRichTextValues();
+      } catch (e) {}
+    }
     for (let i = 0; i < data.length; i++) {
       const row = data[i];
       const rowNumber = cols.headerRow + 1 + i;
@@ -5153,6 +5161,18 @@ function getRaceWavesState(ss) {
 
       if (!name && !division && !waveParsed.startWave && !partner1) continue;
       if (/https?:\/\/|script\.google\.com/i.test(`${day} ${name}`)) continue;
+
+      let trackingUrl = '';
+      if (cols.trackingCol > 0) {
+        if (richTracking && richTracking[i] && richTracking[i][0]) {
+          trackingUrl = String(richTracking[i][0].getLinkUrl() || '').trim();
+        }
+        if (!trackingUrl) {
+          const rawTrack = String(row[cols.trackingCol - 1] || '').trim();
+          const urlM = rawTrack.match(/https?:\/\/\S+/i);
+          if (urlM) trackingUrl = urlM[0];
+        }
+      }
 
       const normDay = day || 'Thursday';
       const matchedWin = matchWaveWindowForEntry(normDay, division, partner1, partner2, waveWindows);
@@ -5170,7 +5190,8 @@ function getRaceWavesState(ss) {
         name: name,
         partner1: partner1,
         partner2: partner2,
-        partner3: partner3
+        partner3: partner3,
+        trackingUrl: trackingUrl
       });
     }
   }

@@ -3137,7 +3137,10 @@
                   const exactBadge = e.startWave
                     ? ' <span class="badge badge-open" style="font-size:11px; padding:1px 6px; margin-left:4px;">⏱️ ' + escapeHtmlClient(e.startWave) + '</span>'
                     : '';
-                  return '<li>' + formatWaveAthletesDisplay(e) + exactBadge + '</li>';
+                  const trackLink = e.trackingUrl
+                    ? ' <a href="' + escapeHtmlClient(e.trackingUrl) + '" target="_blank" rel="noopener" style="font-size:11.5px; font-weight:700; color:var(--brand); text-decoration:none; margin-left:4px; white-space:nowrap;">📡 Track ↗</a>'
+                    : '';
+                  return '<li>' + formatWaveAthletesDisplay(e) + exactBadge + trackLink + '</li>';
                 }).join('') +
               '</ul>';
             }
@@ -3378,7 +3381,12 @@
             '</div>';
             html += '</div>';
             html += '</div>';
+            html += '<div style="display:flex; gap:6px; align-items:center; flex-shrink:0;">';
+            if (e.trackingUrl) {
+              html += '<a href="' + escapeHtmlClient(e.trackingUrl) + '" target="_blank" rel="noopener" class="btn btn-outline btn-sm" style="color:var(--brand); border-color:#fed7aa; background:#fff7ed; text-decoration:none;">📡 Track ↗</a>';
+            }
             html += '<button type="button" class="btn btn-outline btn-sm" onclick="openWaveModal(' + e.rowNumber + ', false)">✏️ Edit</button>';
+            html += '</div>';
             html += '</div>';
           });
 
