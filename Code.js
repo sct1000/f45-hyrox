@@ -5299,8 +5299,8 @@ function getRaceWavesState(ss, raceCfg) {
         }
       }
 
-      const normDay = day || 'Thursday';
-      const matchedWin = matchWaveWindowForEntry(normDay, division, partner1, partner2, waveWindows);
+      const normDay = day;
+      const matchedWin = normDay ? matchWaveWindowForEntry(normDay, division, partner1, partner2, waveWindows) : null;
 
       entries.push({
         rowNumber: rowNumber,

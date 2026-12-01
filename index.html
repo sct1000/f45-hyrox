@@ -3226,7 +3226,9 @@
             }
           });
 
-          const meta = DAY_META[d] || { short: d, full: d };
+          const meta = d === 'TBD'
+            ? { short: 'Day TBD', full: 'Day TBD' }
+            : (DAY_META[d] || { short: d, full: d });
           let rowsHtml = '';
           let visibleRowCount = 0;
 
@@ -3408,10 +3410,10 @@
         }
 
         // Count per day
-        const countsByDay = { ALL: entries.length };
+        const countsByDay = { ALL: entries.length, TBD: 0 };
         days.forEach(d => { countsByDay[d] = 0; });
         entries.forEach(e => {
-          const d = e.day || 'Thursday';
+          const d = e.day || 'TBD';
           countsByDay[d] = (countsByDay[d] || 0) + 1;
         });
 
@@ -3448,7 +3450,9 @@
           return;
         }
 
-        const activeDays = RACE_DAY_FILTER === 'ALL' ? days : [RACE_DAY_FILTER];
+        const baseDays = RACE_DAY_FILTER === 'ALL' ? days : [RACE_DAY_FILTER];
+        const hasTbdEntries = RACE_DAY_FILTER === 'ALL' && filtered.some(e => !e.day || !days.includes(e.day));
+        const activeDays = hasTbdEntries ? baseDays.concat(['TBD']) : baseDays;
         const waveWindows = (waveData && Array.isArray(waveData.waveWindows) && waveData.waveWindows.length > 0)
           ? waveData.waveWindows
           : (activeRace.id === 'anaheim-2026' ? DEFAULT_ANAHEIM_WAVE_WINDOWS_CLIENT : []);
@@ -3461,7 +3465,9 @@
           days.forEach(d => {
             const dWins = waveWindows.filter(w => String(w.day || '').trim().toLowerCase() === d.toLowerCase());
             if (dWins.length === 0) return;
-            const meta = DAY_META[d] || { short: d, full: d };
+            const meta = d === 'TBD'
+            ? { short: 'Day TBD', full: 'Day TBD' }
+            : (DAY_META[d] || { short: d, full: d });
             html += '<div class="wave-schedule-day-box"><h5>📅 ' + escapeHtmlClient(dayLabels[d] ? (d + ' (' + dayLabels[d].replace(/^[A-Za-z]+\s*/, '') + ')') : meta.full) + '</h5>';
             dWins.forEach(w => {
               html += '<div class="wave-schedule-item">' +
@@ -3475,7 +3481,9 @@
         }
 
         activeDays.forEach(d => {
-          const dayEntries = filtered.filter(e => e.day === d);
+          const dayEntries = d === 'TBD'
+            ? filtered.filter(e => !e.day || !days.includes(e.day))
+            : filtered.filter(e => e.day === d);
           if (dayEntries.length === 0) return;
 
           // Sort chronologically by exact wave time if assigned, otherwise by division wave window startMins
@@ -3491,7 +3499,9 @@
             return (a.rowNumber || 0) - (b.rowNumber || 0);
           });
 
-          const meta = DAY_META[d] || { short: d, full: d };
+          const meta = d === 'TBD'
+            ? { short: 'Day TBD', full: 'Day TBD' }
+            : (DAY_META[d] || { short: d, full: d });
           const withTimeCount = sorted.filter(e => Boolean(e.startWave)).length;
 
           html += '<div class="race-day-card">';
