@@ -1648,9 +1648,9 @@
               <option value="Mens Open">Mens Open</option>
               <option value="Womens Pro">Womens Pro</option>
               <option value="Mens Pro">Mens Pro</option>
-              <option value="Womens Doubles Open">Womens Doubles Open</option>
-              <option value="Mens Doubles Open">Mens Doubles Open</option>
-              <option value="Mixed Doubles Open">Mixed Doubles Open</option>
+              <option value="Womens Doubles Open">Womens Doubles</option>
+              <option value="Mens Doubles Open">Mens Doubles</option>
+              <option value="Mixed Doubles Open">Mixed Doubles</option>
               <option value="Womens Doubles Pro">Womens Doubles Pro</option>
               <option value="Mens Doubles Pro">Mens Doubles Pro</option>
               <option value="Mixed Doubles Pro">Mixed Doubles Pro</option>
@@ -3241,7 +3241,7 @@
             rowsHtml += '<tr class="' + (matchedAthletes.length === 0 ? 'empty-div-row' : '') + '">' +
               '<td class="summary-window-cell">' +
                 '<div class="summary-window-time">' + escapeHtmlClient(w.windowText) + '</div>' +
-                '<div><span class="' + getDivisionPillClass(w.division) + '">' + escapeHtmlClient(w.division) + '</span></div>' +
+                '<div><span class="' + getDivisionPillClass(w.division) + '">' + escapeHtmlClient(formatDivisionDisplay(w.division)) + '</span></div>' +
               '</td>' +
               '<td>' + athletesCellHtml + '</td>' +
             '</tr>';
@@ -3255,7 +3255,7 @@
                 '<div><span class="div-pill">Other</span></div>' +
               '</td>' +
               '<td><ul class="summary-athlete-list">' +
-                unmatched.map(e => '<li>' + formatWaveAthletesDisplay(e) + ' <span style="color:var(--muted); font-size:12px;">(' + escapeHtmlClient(e.division) + ')</span></li>').join('') +
+                unmatched.map(e => '<li>' + formatWaveAthletesDisplay(e) + ' <span style="color:var(--muted); font-size:12px;">(' + escapeHtmlClient(formatDivisionDisplay(e.division)) + ')</span></li>').join('') +
               '</ul></td>' +
             '</tr>';
           }
@@ -3357,6 +3357,10 @@
         if (parts.length === 1) return escapeHtmlClient(parts[0]);
         if (parts.length === 2) return escapeHtmlClient(parts[0]) + ' <span style="color:var(--brand); font-weight:800;">&amp;</span> ' + escapeHtmlClient(parts[1]);
         return parts.map(p => escapeHtmlClient(p)).join(', ');
+      }
+
+      function formatDivisionDisplay(div) {
+        return String(div || '').replace(/\bDoubles\s+Open\b/i, 'Doubles').trim();
       }
 
       function getDivisionPillClass(div) {
@@ -3461,7 +3465,7 @@
             html += '<div class="wave-schedule-day-box"><h5>📅 ' + escapeHtmlClient(dayLabels[d] ? (d + ' (' + dayLabels[d].replace(/^[A-Za-z]+\s*/, '') + ')') : meta.full) + '</h5>';
             dWins.forEach(w => {
               html += '<div class="wave-schedule-item">' +
-                '<span style="color:var(--text); font-weight:600;">' + escapeHtmlClient(w.division) + '</span>' +
+                '<span style="color:var(--text); font-weight:600;">' + escapeHtmlClient(formatDivisionDisplay(w.division)) + '</span>' +
                 '<span style="color:var(--brand); font-weight:700; white-space:nowrap;">' + escapeHtmlClient(w.windowText) + '</span>' +
               '</div>';
             });
@@ -3522,7 +3526,7 @@
             html += timeBtnHtml;
             html += '<div class="wave-info">';
             html += '<div class="wave-athletes">' + formatWaveAthletesDisplay(e) + '</div>';
-            html += '<div class="wave-meta"><span class="' + getDivisionPillClass(e.division) + '">' + escapeHtmlClient(e.division || 'Open') + '</span>' +
+            html += '<div class="wave-meta"><span class="' + getDivisionPillClass(e.division) + '">' + escapeHtmlClient(formatDivisionDisplay(e.division) || 'Open') + '</span>' +
               (hasWave && win.windowText ? '<span style="font-size:11px; color:var(--muted);">Window: ' + escapeHtmlClient(win.windowText) + '</span>' : '') +
             '</div>';
             html += '</div>';
@@ -3715,7 +3719,7 @@
         let html = '<option value="NEW"' + (!selectedRowNum ? ' selected' : '') + '>➕ Add a New Race Entry</option>';
         entries.forEach(e => {
           const teamStr = [e.name, e.partner1, e.partner2, e.partner3].filter(Boolean).join(' & ');
-          const label = teamStr + ' — ' + (e.day || '') + ' (' + (e.division || 'Open') + (e.startWave ? ', ' + e.startWave : '') + ')';
+          const label = teamStr + ' — ' + (e.day || '') + ' (' + (formatDivisionDisplay(e.division) || 'Open') + (e.startWave ? ', ' + e.startWave : '') + ')';
           const isSel = Number(selectedRowNum) === Number(e.rowNumber) ? ' selected' : '';
           html += '<option value="' + e.rowNumber + '"' + isSel + '>' + escapeHtmlClient(label) + '</option>';
         });
