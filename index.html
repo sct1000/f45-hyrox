@@ -782,6 +782,13 @@
         margin-bottom: 0;
       }
       @media (max-width: 600px) {
+        .track-label {
+          display: none;
+        }
+        .track-pill-btn {
+          padding: 6px 9px !important;
+          min-width: 34px;
+        }
         .race-subtab {
           font-size: 12px;
           padding: 8px 4px;
@@ -3224,7 +3231,7 @@
                     ? ' <span class="badge badge-open" style="font-size:11px; padding:1px 6px; margin-left:4px;">⏱️ ' + escapeHtmlClient(e.startWave) + '</span>'
                     : '';
                   const trackLink = e.trackingUrl
-                    ? ' <a href="' + escapeHtmlClient(e.trackingUrl) + '" target="_blank" rel="noopener" style="font-size:11.5px; font-weight:700; color:var(--brand); text-decoration:none; margin-left:4px; white-space:nowrap;">📡 Track ↗</a>'
+                    ? ' <a href="' + escapeHtmlClient(e.trackingUrl) + '" target="_blank" rel="noopener" title="Track Live" style="font-size:11.5px; font-weight:700; color:var(--brand); text-decoration:none; margin-left:4px; white-space:nowrap;">📡<span class="track-label"> Track ↗</span></a>'
                     : '';
                   return '<li>' + formatWaveAthletesDisplay(e) + exactBadge + trackLink + '</li>';
                 }).join('') +
@@ -3522,7 +3529,7 @@
             html += '</div>';
             html += '<div style="display:flex; gap:6px; align-items:center; flex-shrink:0;">';
             if (e.trackingUrl) {
-              html += '<a href="' + escapeHtmlClient(e.trackingUrl) + '" target="_blank" rel="noopener" class="btn btn-outline btn-sm" style="color:var(--brand); border-color:#fed7aa; background:#fff7ed; text-decoration:none;">📡 Track ↗</a>';
+              html += '<a href="' + escapeHtmlClient(e.trackingUrl) + '" target="_blank" rel="noopener" title="Track Live" class="btn btn-outline btn-sm track-pill-btn" style="color:var(--brand); border-color:#fed7aa; background:#fff7ed; text-decoration:none;">📡<span class="track-label"> Track ↗</span></a>';
             }
             html += '<button type="button" class="btn btn-outline btn-sm" onclick="openWaveModal(' + e.rowNumber + ', false)">✏️ Edit</button>';
             html += '</div>';
