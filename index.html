@@ -473,47 +473,23 @@
         color: #d1d5db;
         margin: 0;
       }
-      .race-selector-bar {
-        display: flex;
-        gap: 6px;
-        overflow-x: auto;
-        padding-bottom: 6px;
-        margin-bottom: 10px;
-        -webkit-overflow-scrolling: touch;
-      }
-      .race-selector-pill {
-        border: 1px solid var(--border);
-        background: #fff;
-        color: var(--text);
-        padding: 7px 12px;
-        border-radius: 999px;
-        font-size: 12.5px;
+      .race-hero-select {
+        appearance: none;
+        -webkit-appearance: none;
+        background: rgba(255, 255, 255, 0.14) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E") no-repeat right 10px center;
+        color: #fff;
+        border: 1px solid rgba(255, 255, 255, 0.28);
+        border-radius: 8px;
+        padding: 7px 28px 7px 11px;
+        font-size: 13px;
         font-weight: 700;
         cursor: pointer;
-        white-space: nowrap;
         min-height: 36px;
-        display: inline-flex;
-        align-items: center;
-        gap: 5px;
-        touch-action: manipulation;
-        transition: all 0.15s;
+        max-width: 100%;
       }
-      .race-selector-pill.active {
-        background: var(--brand);
-        border-color: var(--brand);
-        color: #fff;
-        box-shadow: 0 2px 6px rgba(252, 76, 2, 0.25);
-      }
-      .race-selector-pill .pill-count {
-        font-size: 11px;
-        padding: 1px 6px;
-        border-radius: 999px;
-        background: rgba(17, 24, 39, 0.08);
-        color: var(--muted);
-      }
-      .race-selector-pill.active .pill-count {
-        background: rgba(255, 255, 255, 0.22);
-        color: #fff;
+      .race-hero-select option {
+        color: #111827;
+        background: #fff;
       }
       .race-subtabs {
         display: grid;
@@ -1267,14 +1243,13 @@
 
     <!-- TAB 2: HYROX RACES HUB -->
     <div id="tabRace" class="container" style="display:none;">
-      <div id="raceSelectorBar" class="race-selector-bar"></div>
-
       <div class="race-hero">
         <div>
           <h2 id="raceHeroTitle" class="race-hero-title">🏁 HYROX Anaheim 2026</h2>
           <p id="raceHeroSub" class="race-hero-sub">📅 Thu Dec 3 – Sun Dec 6, 2026 • 📍 Anaheim Convention Center</p>
         </div>
-        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <select id="raceSelectorSelect" class="race-hero-select" aria-label="Select Race" onchange="selectRaceEvent(this.value)"></select>
           <button class="btn btn-outline btn-sm" style="background:rgba(255,255,255,0.1); color:#fff; border-color:rgba(255,255,255,0.25);" onclick="refreshSessions()">🔄 Refresh</button>
         </div>
       </div>
@@ -3318,17 +3293,17 @@
         const activeRace = getActiveRace();
         const races = Array.isArray(APP_STATE.races) && APP_STATE.races.length > 0 ? APP_STATE.races : [activeRace];
 
-        // 1. Race Selector Bar
-        const selBar = document.getElementById('raceSelectorBar');
-        if (selBar) {
-          selBar.innerHTML = races.map(r => {
+        // 1. Race Selector Dropdown
+        const selEl = document.getElementById('raceSelectorSelect');
+        if (selEl) {
+          selEl.innerHTML = races.map(r => {
             const cnt = (r.raceWaves && r.raceWaves.entries) ? r.raceWaves.entries.length : 0;
-            const isAct = r.id === activeRace.id;
-            return '<button type="button" class="race-selector-pill ' + (isAct ? 'active' : '') + '" onclick="selectRaceEvent(\'' + escapeHtmlClient(r.id) + '\')">' +
-              '<span>' + escapeHtmlClient(r.shortName || r.name) + '</span>' +
-              '<span class="pill-count">' + cnt + '</span>' +
-            '</button>';
+            const isAct = r.id === activeRace.id ? ' selected' : '';
+            return '<option value="' + escapeHtmlClient(r.id) + '"' + isAct + '>' +
+              escapeHtmlClient((r.shortName || r.name) + ' (' + cnt + ')') +
+            '</option>';
           }).join('');
+          selEl.value = activeRace.id;
         }
 
         // 2. Hero Header
