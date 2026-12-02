@@ -76,6 +76,8 @@ function handleApiAction(action, payload) {
     } else if (action === 'verifyCoachEmail') {
       const res = verifyCoachEmail(p.email, useTestSheet);
       return jsonResponse({ ok: true, isCoach: res.isCoach, state: res.state });
+    } else if (action === 'getLiveTracking') {
+      state = getLiveTrackingState(p);
     } else {
       throw new Error('Unknown API action: ' + action);
     }
@@ -119,7 +121,9 @@ function doGet(e) {
     } else {
       payload = {
         useTestSheet: params.test === '1' || params.test === 'true',
-        coachEmail: params.coachEmail || ''
+        coachEmail: params.coachEmail || '',
+        eventId: params.eventId || '',
+        forceRefresh: params.forceRefresh === '1' || params.forceRefresh === 'true'
       };
     }
     return handleApiAction(action, payload);
@@ -5827,4 +5831,352 @@ function deleteRaceTravelEntry(payload) {
   } finally {
     lock.releaseLock();
   }
+}
+
+
+// ==========================================
+// LIVE RACE TRACKER (MikaTiming Proxy & Parser)
+// ==========================================
+
+const HYROX_STANDARD_SEGMENTS = [
+  'Running 1', '1000m SkiErg',
+  'Running 2', '50m Sled Push',
+  'Running 3', '50m Sled Pull',
+  'Running 4', '80m Burpee Broad Jump',
+  'Running 5', '1000m Row',
+  'Running 6', '200m Farmers Carry',
+  'Running 7', '100m Sandbag Lunges',
+  'Running 8', 'Wall Balls'
+];
+
+/**
+ * Strips HTML tags and decodes common HTML entities.
+ */
+function stripLiveHtml_(str) {
+  return String(str || '')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&ndash;|&#8211;/gi, '–')
+    .replace(/&mdash;|&#8212;/gi, '—')
+    .replace(/&amp;/gi, '&')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Parses a duration string ("HH:MM:SS" or "MM:SS") into total seconds, or 0 if invalid.
+ */
+function parseDurationSeconds_(str) {
+  const m = String(str || '').trim().match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+  if (!m) return 0;
+  if (m[3] !== undefined) {
+    return parseInt(m[1], 10) * 3600 + parseInt(m[2], 10) * 60 + parseInt(m[3], 10);
+  }
+  return parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+}
+
+/**
+ * Formats seconds as "H:MM:SS" or "MM:SS".
+ */
+function formatDurationSeconds_(sec) {
+  if (!sec || sec <= 0) return '';
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = Math.round(sec % 60);
+  const mm = String(m).padStart(2, '0');
+  const ss = String(s).padStart(2, '0');
+  return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+}
+
+/**
+ * Extracts all HTML tables into arrays of row cell-strings.
+ */
+function extractHtmlTables_(html) {
+  const tables = [];
+  const tableRe = /<table[^>]*>([\s\S]*?)<\/table>/gi;
+  let tm;
+  while ((tm = tableRe.exec(html)) !== null) {
+    const rows = [];
+    const rowRe = /<tr[^>]*>([\s\S]*?)<\/tr>/gi;
+    let rm;
+    while ((rm = rowRe.exec(tm[1])) !== null) {
+      const cells = [];
+      const cellRe = /<t[hd][^>]*>([\s\S]*?)<\/t[hd]>/gi;
+      let cm;
+      while ((cm = cellRe.exec(rm[1])) !== null) {
+        cells.push(stripLiveHtml_(cm[1]));
+      }
+      if (cells.length > 0) rows.push(cells);
+    }
+    if (rows.length > 0) tables.push(rows);
+  }
+  return tables;
+}
+
+/**
+ * Parses a MikaTiming Season 9 athlete/team detail page into normalized live tracking data.
+ */
+function parseMikaTimingDetailHtml(html, entry) {
+  const info = {};
+  const splits = [];
+  const checkpoints = [];
+  let roxzoneTime = '';
+  let runTotal = '';
+  let workoutTotal = '';
+
+  const tables = extractHtmlTables_(html);
+  for (let t = 0; t < tables.length; t++) {
+    const rows = tables[t];
+    const header = rows[0].map(function (c) { return c.toLowerCase(); });
+
+    // 1) Split | Time | Place table
+    if (header.length >= 3 && header[0] === 'split' && header[1] === 'time' && header[2] === 'place') {
+      for (let r = 1; r < rows.length; r++) {
+        const segName = rows[r][0] || '';
+        const segTime = rows[r][1] || '';
+        const segPlace = (rows[r][2] && rows[r][2] !== '–' && rows[r][2] !== '-') ? rows[r][2] : '';
+        if (!segName || !segTime || segTime === '–' || segTime === '-') continue;
+        const lower = segName.toLowerCase();
+        if (lower.indexOf('roxzone') !== -1) {
+          roxzoneTime = segTime;
+        } else if (lower.indexOf('run total') !== -1 || lower.indexOf('total run') !== -1) {
+          runTotal = segTime;
+        } else if (lower.indexOf('workout total') !== -1 || lower.indexOf('total workout') !== -1) {
+          workoutTotal = segTime;
+        } else {
+          splits.push({ name: segName, time: segTime, place: segPlace });
+        }
+      }
+      continue;
+    }
+
+    // 2) Split | Time Of Day | Time | Diff table (live In/Out checkpoints)
+    if (header.length >= 3 && header[0] === 'split' && header[1].indexOf('time of day') !== -1) {
+      for (let r = 1; r < rows.length; r++) {
+        const cpName = rows[r][0] || '';
+        const tod = rows[r][1] || '';
+        const elapsed = rows[r][2] || '';
+        const diff = rows[r][3] || '';
+        if (cpName && parseDurationSeconds_(elapsed) > 0) {
+          checkpoints.push({ name: cpName, timeOfDay: tod, elapsed: elapsed, diff: diff });
+        }
+      }
+      continue;
+    }
+
+    // 3) Key-value metadata tables (Bib Number, Age Group, Overall Time, Rank, Start Wave)
+    for (let r = 0; r < rows.length; r++) {
+      if (rows[r].length >= 2) {
+        const k = rows[r][0].toLowerCase();
+        const v = rows[r][1];
+        if (k && v && v !== '–' && v !== '-') {
+          info[k] = v;
+        }
+      }
+    }
+  }
+
+  const overallTime = info['overall time'] || info['finish'] || '';
+  const overallSec = parseDurationSeconds_(overallTime);
+  const bib = info['bib number'] || '';
+  const ageGroup = info['age group'] || '';
+  const rankGender = info['rank (m/w)'] || info['rank (team)'] || info['rank'] || '';
+  const rankAG = info['rank (ag)'] || '';
+  const officialWave = info['start wave'] || info['start time'] || '';
+
+  const splitMap = {};
+  for (let i = 0; i < splits.length; i++) {
+    splitMap[splits[i].name.toLowerCase()] = splits[i];
+  }
+
+  const orderedSplits = [];
+  let completedSegments = 0;
+  let runSumSec = 0;
+  let runCount = 0;
+  let nextSegment = '';
+
+  for (let i = 0; i < HYROX_STANDARD_SEGMENTS.length; i++) {
+    const segLabel = HYROX_STANDARD_SEGMENTS[i];
+    const matched = splitMap[segLabel.toLowerCase()] || null;
+    if (matched && parseDurationSeconds_(matched.time) > 0) {
+      completedSegments++;
+      const sec = parseDurationSeconds_(matched.time);
+      if (segLabel.indexOf('Running ') === 0) {
+        runSumSec += sec;
+        runCount++;
+      }
+      orderedSplits.push({ name: segLabel, time: matched.time, place: matched.place });
+    } else {
+      if (!nextSegment) nextSegment = segLabel;
+      orderedSplits.push({ name: segLabel, time: '', place: '' });
+    }
+  }
+
+  let status = 'UPCOMING';
+  if (overallSec > 0) {
+    status = 'FINISHED';
+  } else if (completedSegments > 0 || checkpoints.length > 0) {
+    status = 'LIVE';
+  }
+
+  const latestCp = checkpoints.length > 0 ? checkpoints[checkpoints.length - 1] : null;
+  const elapsedSec = status === 'FINISHED' ? overallSec : (latestCp ? parseDurationSeconds_(latestCp.elapsed) : 0);
+  const avgRunPace = runCount > 0 ? formatDurationSeconds_(Math.round(runSumSec / runCount)) + ' /km' : '';
+
+  let projectedFinish = '';
+  if (status === 'FINISHED') {
+    projectedFinish = overallTime;
+  } else if (status === 'LIVE' && elapsedSec > 0 && completedSegments > 0) {
+    projectedFinish = formatDurationSeconds_(Math.round(elapsedSec * (16 / completedSegments)));
+  }
+
+  let currentStation = '';
+  if (status === 'FINISHED') {
+    currentStation = 'Finished';
+  } else if (status === 'LIVE') {
+    currentStation = latestCp ? latestCp.name : (nextSegment || 'On Course');
+  } else {
+    currentStation = (entry.day ? entry.day + ' ' : '') + (entry.startWave || officialWave || 'Scheduled');
+  }
+
+  const displayName = [entry.name, entry.partner1, entry.partner2, entry.partner3]
+    .filter(function (x) { return Boolean(x && String(x).trim()); })
+    .join(' & ');
+
+  return {
+    rowNumber: entry.rowNumber,
+    name: displayName || entry.name || 'Athlete',
+    day: entry.day || '',
+    startWave: entry.startWave || officialWave || '',
+    startMins: entry.startMins || 9999,
+    division: entry.division || '',
+    trackingUrl: entry.trackingUrl || '',
+    status: status,
+    bib: bib,
+    ageGroup: ageGroup,
+    overallTime: overallTime,
+    elapsedSec: elapsedSec,
+    elapsedFormatted: formatDurationSeconds_(elapsedSec),
+    completedSegments: completedSegments,
+    totalSegments: 16,
+    currentStation: currentStation,
+    avgRunPace: avgRunPace,
+    projectedFinish: projectedFinish,
+    roxzoneTime: roxzoneTime,
+    runTotal: runTotal,
+    workoutTotal: workoutTotal,
+    rankGender: rankGender,
+    rankAG: rankAG,
+    splits: orderedSplits
+  };
+}
+
+/**
+ * Fetches live race status and splits for tracked athletes via Apps Script UrlFetchApp + 45s cache.
+ */
+function getLiveTrackingState(payload) {
+  const p = payload || {};
+  const useTestSheet = Boolean(p.useTestSheet);
+  const forceRefresh = Boolean(p.forceRefresh);
+  const raceCfg = getRaceConfig(p.eventId);
+
+  const cache = CacheService.getScriptCache();
+  const cacheKey = 'live_tracking_v1_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
+  const throttleKey = cacheKey + '_throttle';
+
+  if (!forceRefresh || cache.get(throttleKey)) {
+    const cachedRaw = cache.get(cacheKey);
+    if (cachedRaw) {
+      try {
+        const parsed = JSON.parse(cachedRaw);
+        parsed.fromCache = true;
+        return parsed;
+      } catch (e) {}
+    }
+  }
+
+  const ss = getSpreadsheetForMode(useTestSheet);
+  const wavesState = getRaceWavesState(ss, raceCfg);
+  const entries = (wavesState && wavesState.entries) || [];
+
+  const trackedEntries = [];
+  const pendingEntries = [];
+  for (let i = 0; i < entries.length; i++) {
+    const e = entries[i];
+    if (e.trackingUrl && /idp=/i.test(e.trackingUrl)) {
+      trackedEntries.push(e);
+    } else {
+      const displayName = [e.name, e.partner1, e.partner2, e.partner3]
+        .filter(function (x) { return Boolean(x && String(x).trim()); })
+        .join(' & ');
+      pendingEntries.push({
+        rowNumber: e.rowNumber,
+        name: displayName || e.name || 'Athlete',
+        day: e.day || '',
+        startWave: e.startWave || e.estWindow || 'TBD',
+        startMins: e.startMins || 9999,
+        division: e.division || '',
+        trackingUrl: e.trackingUrl || '',
+        status: 'PENDING'
+      });
+    }
+  }
+
+  const requests = trackedEntries.map(function (e) {
+    return {
+      url: e.trackingUrl,
+      method: 'get',
+      muteHttpExceptions: true,
+      followRedirects: true,
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        'Accept': 'text/html,application/xhtml+xml'
+      }
+    };
+  });
+
+  const athletes = [];
+  let fetchErrors = 0;
+  if (requests.length > 0) {
+    const responses = UrlFetchApp.fetchAll(requests);
+    for (let i = 0; i < responses.length; i++) {
+      const resp = responses[i];
+      const entry = trackedEntries[i];
+      const code = resp.getResponseCode();
+      if (code >= 200 && code < 300) {
+        athletes.push(parseMikaTimingDetailHtml(resp.getContentText(), entry));
+      } else {
+        fetchErrors++;
+        const fallback = parseMikaTimingDetailHtml('', entry);
+        fallback.fetchError = 'HTTP ' + code;
+        athletes.push(fallback);
+      }
+    }
+  }
+
+  const statusOrder = { LIVE: 0, FINISHED: 1, UPCOMING: 2, PENDING: 3 };
+  athletes.sort(function (a, b) {
+    const oa = statusOrder[a.status] !== undefined ? statusOrder[a.status] : 9;
+    const ob = statusOrder[b.status] !== undefined ? statusOrder[b.status] : 9;
+    if (oa !== ob) return oa - ob;
+    if (a.startMins !== b.startMins) return a.startMins - b.startMins;
+    return a.name.localeCompare(b.name);
+  });
+
+  const result = {
+    eventId: raceCfg.id || 'anaheim2026',
+    eventName: raceCfg.name || 'HYROX Anaheim 2026',
+    updatedAt: new Date().toISOString(),
+    fromCache: false,
+    fetchErrors: fetchErrors,
+    athletes: athletes,
+    pending: pendingEntries
+  };
+
+  try {
+    cache.put(cacheKey, JSON.stringify(result), 45);
+    cache.put(throttleKey, '1', 15);
+  } catch (e) {}
+
+  return result;
 }

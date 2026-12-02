@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>F45 Morgan Hill — Live Race Tracker (Prototype)</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --card: #121826;
+      --card-2: #0e1420;
+      --border: #232d42;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --primary: #3b82f6;
+      --primary-fg: #ffffff;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --link: #60a5fa;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      font-size: 14px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 14px 14px 40px;
+    }
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .badge-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      background: rgba(34, 197, 94, 0.14);
+      color: var(--success);
+      border: 1px solid rgba(34, 197, 94, 0.35);
+    }
+    .pulse-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--success);
+      animation: pulse 1.6s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(1.3); }
+    }
+    h1 {
+      margin: 6px 0 0;
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+    .sub { font-size: 12px; color: var(--muted); }
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 7px 11px;
+      border-radius: 9px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      cursor: pointer;
+      text-decoration: none;
+      transition: border-color 0.15s, opacity 0.15s;
+    }
+    .btn:hover { border-color: var(--primary); }
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: var(--primary-fg);
+    }
+    .btn-primary:hover { opacity: 0.9; }
+    .btn:disabled { opacity: 0.55; cursor: wait; }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 14px;
+    }
+    @media (min-width: 640px) {
+      .kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
+    .kpi {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+    }
+    .kpi-label { font-size: 12px; color: var(--muted); }
+    .kpi-val {
+      font-size: 22px;
+      font-weight: 800;
+      margin-top: 2px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .filters {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 14px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+    }
+    @media (min-width: 680px) {
+      .filters {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+      }
+    }
+    .pill-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      white-space: nowrap;
+      scrollbar-width: none;
+    }
+    .pill-row::-webkit-scrollbar { display: none; }
+    .pill-btn {
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .pill-btn.active {
+      background: var(--primary);
+      color: var(--primary-fg);
+    }
+    .right-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .seg-group {
+      display: inline-flex;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 2px;
+      shrink: 0;
+    }
+    .seg-btn {
+      padding: 5px 8px;
+      border-radius: 6px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .seg-btn.active {
+      background: var(--primary);
+      color: var(--primary-fg);
+    }
+    .search-input {
+      flex: 1;
+      min-width: 110px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 12px;
+      outline: none;
+    }
+    .search-input:focus { border-color: var(--primary); }
+
+    .meta-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .cards {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      cursor: pointer;
+      transition: border-color 0.15s;
+    }
+    .card:hover { border-color: rgba(59, 130, 246, 0.55); }
+    .card-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .card-name {
+      font-size: 16px;
+      font-weight: 700;
+      margin-top: 5px;
+    }
+    .card-right {
+      text-align: right;
+      flex-shrink: 0;
+    }
+    .time-big {
+      font-size: 17px;
+      font-weight: 800;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .status-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .tag-live { background: rgba(34, 197, 94, 0.15); color: var(--success); border: 1px solid rgba(34, 197, 94, 0.35); }
+    .tag-done { background: rgba(59, 130, 246, 0.15); color: var(--link); border: 1px solid rgba(59, 130, 246, 0.35); }
+    .tag-up { background: rgba(245, 158, 11, 0.14); color: var(--warning); border: 1px solid rgba(245, 158, 11, 0.3); }
+
+    .progress-wrap { margin-top: 12px; }
+    .progress-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      margin-bottom: 5px;
+    }
+    .bar-bg {
+      width: 100%;
+      height: 7px;
+      border-radius: 999px;
+      background: var(--bg);
+      overflow: hidden;
+    }
+    .bar-fill { height: 100%; transition: width 0.3s ease; }
+    .metrics-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 8px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; }
+
+    .splits-drawer {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+    .splits-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      margin-bottom: 8px;
+    }
+    .splits-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 6px;
+    }
+    @media (min-width: 640px) {
+      .splits-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    .split-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      background: var(--card-2);
+      border: 1px solid var(--border);
+    }
+    .split-row.current {
+      border-color: var(--success);
+      background: rgba(34, 197, 94, 0.1);
+    }
+    .pending-box {
+      margin-top: 18px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .pending-item {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 0;
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+    }
+    .error-banner {
+      margin-top: 12px;
+      padding: 12px;
+      border-radius: 10px;
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      color: #fecaca;
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div>
+        <div class="badge-row">
+          <a href="../" class="btn">← Race Hub</a>
+          <span class="live-pill"><span class="pulse-dot"></span> LIVE TRACKER PROTOTYPE</span>
+          <span class="sub" id="eventSubtitle">HYROX Anaheim 2026</span>
+        </div>
+        <h1>F45 Morgan Hill — Live Race Tracker</h1>
+      </div>
+      <div class="actions">
+        <a href="https://results.hyrox.com/season-9/?event_main_group=2026+Anaheim&pid=startlist" target="_blank" rel="noopener" class="btn">🌐 HYROX Results ↗</a>
+        <button id="autoToggle" class="btn">Auto: <span id="countdown" class="mono">60s</span></button>
+        <button id="refreshBtn" class="btn btn-primary">↻ Refresh</button>
+      </div>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi"><div class="kpi-label">Racing Now</div><div class="kpi-val" style="color:var(--success)" id="kpiLive">—</div></div>
+      <div class="kpi"><div class="kpi-label">Finished</div><div class="kpi-val" style="color:var(--link)" id="kpiDone">—</div></div>
+      <div class="kpi"><div class="kpi-label">Upcoming</div><div class="kpi-val" style="color:var(--warning)" id="kpiUpcoming">—</div></div>
+      <div class="kpi"><div class="kpi-label">Tracked Athletes</div><div class="kpi-val" id="kpiTotal">—</div></div>
+    </div>
+
+    <div class="filters">
+      <div class="pill-row" id="dayFilters">
+        <button data-day="ALL" class="pill-btn active">All Days</button>
+        <button data-day="Thursday" class="pill-btn">Thu</button>
+        <button data-day="Friday" class="pill-btn">Fri</button>
+        <button data-day="Saturday" class="pill-btn">Sat</button>
+        <button data-day="Sunday" class="pill-btn">Sun</button>
+      </div>
+      <div class="right-controls">
+        <div class="seg-group" id="statusFilters">
+          <button data-status="ALL" class="seg-btn active">All</button>
+          <button data-status="LIVE" class="seg-btn">Racing</button>
+          <button data-status="FINISHED" class="seg-btn">Done</button>
+          <button data-status="UPCOMING" class="seg-btn">Upcoming</button>
+        </div>
+        <input id="searchInput" class="search-input" type="text" placeholder="Search athlete..." />
+      </div>
+    </div>
+
+    <div class="meta-bar">
+      <span id="lastUpdated">Loading live race data...</span>
+      <span>Tap any athlete card to view all 16 splits</span>
+    </div>
+
+    <div id="errorBox" class="error-banner" style="display:none"></div>
+    <div id="athleteList" class="cards"></div>
+    <div id="pendingBox" class="pending-box" style="display:none"></div>
+  </div>
+
+  <script>
+    const SCRIPT_API_URL = 'https://script.google.com/macros/s/AKfycbz6EGMxjderUNj_UaP8eYquNdXSv9vnONDBbN674-WwPpd2kfiKKH_j3T3ZtlJjdq1eog/exec';
+    const urlParams = new URLSearchParams(window.location.search);
+    const useTestSheet = urlParams.get('test') === '1' || urlParams.get('test') === 'true';
+
+    let state = {
+      athletes: [],
+      pending: [],
+      day: 'ALL',
+      status: 'ALL',
+      search: '',
+      expanded: {},
+      autoRefresh: true,
+      countdown: 60,
+      loading: false
+    };
+
+    function esc(s) {
+      return String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function fmtSec(sec) {
+      if (!sec || sec <= 0) return '—';
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const s = Math.floor(sec % 60);
+      const mm = String(m).padStart(2, '0');
+      const ss = String(s).padStart(2, '0');
+      return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+    }
+
+    function shortDay(d) {
+      const s = String(d || '');
+      return s.slice(0, 3) || s;
+    }
+
+    function statusTag(a) {
+      if (a.status === 'LIVE') {
+        return `<span class="status-tag tag-live"><span class="pulse-dot"></span>ON COURSE</span>`;
+      }
+      if (a.status === 'FINISHED') {
+        return `<span class="status-tag tag-done">🏁 FINISHED</span>`;
+      }
+      return `<span class="status-tag tag-up">⏳ ${esc(a.startWave || 'SCHEDULED')}</span>`;
+    }
+
+    function render() {
+      const q = state.search.trim().toLowerCase();
+      const filtered = state.athletes.filter(a => {
+        if (state.day !== 'ALL' && String(a.day || '').toLowerCase() !== state.day.toLowerCase()) return false;
+        if (state.status !== 'ALL' && a.status !== state.status) return false;
+        if (q && !(a.name + ' ' + a.division + ' ' + a.day + ' ' + a.bib).toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      document.getElementById('kpiLive').textContent = state.athletes.filter(a => a.status === 'LIVE').length;
+      document.getElementById('kpiDone').textContent = state.athletes.filter(a => a.status === 'FINISHED').length;
+      document.getElementById('kpiUpcoming').textContent = state.athletes.filter(a => a.status === 'UPCOMING').length;
+      document.getElementById('kpiTotal').textContent = state.athletes.length;
+
+      const listEl = document.getElementById('athleteList');
+      if (!state.athletes.length && state.loading) {
+        listEl.innerHTML = `<div class="card" style="text-align:center;color:var(--muted)">Fetching live start list &amp; split data from results.hyrox.com...</div>`;
+        return;
+      }
+      if (!filtered.length) {
+        listEl.innerHTML = `<div class="card" style="text-align:center;color:var(--muted)">No athletes match the current filter.</div>`;
+      } else {
+        listEl.innerHTML = filtered.map(a => {
+          const pct = Math.round(((a.completedSegments || 0) / 16) * 100);
+          const key = String(a.rowNumber || a.name);
+          const isOpen = !!state.expanded[key];
+          const barColor = a.status === 'FINISHED' ? 'var(--primary)' : a.status === 'LIVE' ? 'var(--success)' : 'rgba(156,163,175,0.25)';
+          const rankText = [a.rankAG ? `AG ${a.rankAG}` : '', a.rankGender ? `Overall ${a.rankGender}` : ''].filter(Boolean).join(' · ') || '—';
+
+          const splitsHtml = isOpen ? `
+            <div class="splits-drawer" onclick="event.stopPropagation()">
+              <div class="splits-head">
+                <strong>Split-by-Split Breakdown</strong>
+                <span class="sub">
+                  ${a.roxzoneTime ? `Roxzone: <strong class="mono" style="color:var(--text)">${esc(a.roxzoneTime)}</strong> · ` : ''}
+                  ${a.ageGroup ? `AG: <strong style="color:var(--text)">${esc(a.ageGroup)}</strong> · ` : ''}
+                  ${a.trackingUrl ? `<a href="${esc(a.trackingUrl)}" target="_blank" rel="noopener" style="color:var(--link)">View on HYROX ↗</a>` : ''}
+                </span>
+              </div>
+              ${a.completedSegments > 0 ? `
+                <div class="splits-grid">
+                  ${(a.splits || []).map((sp, idx) => {
+                    const isCur = a.status === 'LIVE' && idx === a.completedSegments;
+                    return `
+                      <div class="split-row ${isCur ? 'current' : ''}">
+                        <span style="color:${sp.time ? 'var(--text)' : isCur ? 'var(--success)' : 'var(--muted)'}">${idx + 1}. ${esc(sp.name)}${isCur ? ' • Now' : ''}</span>
+                        <span class="mono" style="font-weight:${sp.time ? '700' : '400'};color:${sp.time ? 'var(--text)' : 'var(--muted)'}">${sp.time ? `${esc(sp.time)}${sp.place ? ` <span style="color:var(--muted);font-weight:400">(#${esc(sp.place)})</span>` : ''}` : '—'}</span>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              ` : `<div class="sub">No splits recorded yet. Splits will appear automatically once ${esc(a.name)} crosses the start mat.</div>`}
+            </div>
+          ` : '';
+
+          return `
+            <div class="card" data-key="${esc(key)}">
+              <div class="card-top">
+                <div style="min-width:0">
+                  <div class="badge-row">
+                    ${statusTag(a)}
+                    <span class="sub">${esc(shortDay(a.day))} · ${esc(a.division)}${a.bib ? ` · Bib #${esc(a.bib)}` : ''}</span>
+                  </div>
+                  <div class="card-name">${esc(a.name)}</div>
+                </div>
+                <div class="card-right">
+                  <div class="sub">${a.status === 'FINISHED' ? 'Official Time' : a.status === 'LIVE' ? 'Elapsed' : 'Start Wave'}</div>
+                  <div class="time-big" data-elapsed-key="${esc(key)}">${a.status === 'UPCOMING' ? esc(a.startWave || 'TBD') : esc(fmtSec(a.elapsedSec) || a.overallTime || '—')}</div>
+                </div>
+              </div>
+
+              <div class="progress-wrap">
+                <div class="progress-head">
+                  <span style="color:${a.status === 'LIVE' ? 'var(--success)' : 'var(--muted)'};font-weight:600">${esc(a.currentStation || 'Scheduled')}</span>
+                  <span class="mono sub">${a.completedSegments || 0} / 16</span>
+                </div>
+                <div class="bar-bg"><div class="bar-fill" style="width:${pct}%;background:${barColor}"></div></div>
+                <div class="metrics-row">
+                  <span>Avg Run: <strong class="mono" style="color:var(--text)">${esc(a.avgRunPace || '—')}</strong></span>
+                  <span>${a.status === 'FINISHED' ? 'Rank' : 'Proj. Finish'}: <strong class="mono" style="color:var(--text)">${esc(a.status === 'FINISHED' ? rankText : (a.projectedFinish || '—'))}</strong></span>
+                  <span style="color:var(--link);font-weight:600">${isOpen ? '▲ Hide splits' : '▼ View splits'}</span>
+                </div>
+              </div>
+              ${splitsHtml}
+            </div>
+          `;
+        }).join('');
+
+        document.querySelectorAll('.card[data-key]').forEach(el => {
+          el.addEventListener('click', () => {
+            const k = el.getAttribute('data-key');
+            state.expanded[k] = !state.expanded[k];
+            render();
+          });
+        });
+      }
+
+      const pendingEl = document.getElementById('pendingBox');
+      const filteredPending = (state.pending || []).filter(p => {
+        if (state.day !== 'ALL' && String(p.day || '').toLowerCase() !== state.day.toLowerCase()) return false;
+        if (q && !(p.name + ' ' + p.division + ' ' + p.day).toLowerCase().includes(q)) return false;
+        return true;
+      });
+      if (filteredPending.length > 0 && (state.status === 'ALL' || state.status === 'UPCOMING')) {
+        pendingEl.style.display = 'block';
+        pendingEl.innerHTML = `
+          <div style="font-weight:700;font-size:13px;margin-bottom:6px">⏳ Pending Start List Link (${filteredPending.length})</div>
+          <div class="sub" style="margin-bottom:8px">These athletes don't have a direct MikaTiming link in the sheet yet.</div>
+          ${filteredPending.map(p => `
+            <div class="pending-item">
+              <span><strong>${esc(p.name)}</strong> <span class="sub">· ${esc(p.division)}</span></span>
+              <span class="mono sub">${esc(shortDay(p.day))} ${esc(p.startWave)}</span>
+            </div>
+          `).join('')}
+        `;
+      } else {
+        pendingEl.style.display = 'none';
+      }
+    }
+
+    async function fetchLive(forceRefresh) {
+      if (state.loading) return;
+      state.loading = true;
+      const btn = document.getElementById('refreshBtn');
+      const errBox = document.getElementById('errorBox');
+      btn.disabled = true;
+      btn.textContent = '↻ Syncing...';
+      errBox.style.display = 'none';
+      render();
+
+      try {
+        const qs = new URLSearchParams({
+          api: '1',
+          action: 'getLiveTracking',
+          test: useTestSheet ? '1' : '0',
+          forceRefresh: forceRefresh ? '1' : '0'
+        });
+        const resp = await fetch(`${SCRIPT_API_URL}?${qs.toString()}`);
+        const data = await resp.json();
+        if (!data.ok) throw new Error(data.error || 'Failed to load live tracking');
+        const s = data.state || {};
+        state.athletes = s.athletes || [];
+        state.pending = s.pending || [];
+        document.getElementById('eventSubtitle').textContent = s.eventName || 'HYROX Anaheim 2026';
+        const ts = s.updatedAt ? new Date(s.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
+        document.getElementById('lastUpdated').textContent = `Updated ${ts}${s.fromCache ? ' (cached)' : ''}${s.fetchErrors ? ` · ${s.fetchErrors} fetch error(s)` : ''}`;
+      } catch (err) {
+        errBox.style.display = 'block';
+        errBox.textContent = 'Error loading live tracking: ' + (err.message || err);
+      } finally {
+        state.loading = false;
+        state.countdown = 60;
+        btn.disabled = false;
+        btn.textContent = '↻ Refresh';
+        render();
+      }
+    }
+
+    document.querySelectorAll('#dayFilters .pill-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.day = btn.getAttribute('data-day');
+        document.querySelectorAll('#dayFilters .pill-btn').forEach(b => b.classList.toggle('active', b === btn));
+        render();
+      });
+    });
+
+    document.querySelectorAll('#statusFilters .seg-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.status = btn.getAttribute('data-status');
+        document.querySelectorAll('#statusFilters .seg-btn').forEach(b => b.classList.toggle('active', b === btn));
+        render();
+      });
+    });
+
+    document.getElementById('searchInput').addEventListener('input', e => {
+      state.search = e.target.value;
+      render();
+    });
+
+    document.getElementById('autoToggle').addEventListener('click', () => {
+      state.autoRefresh = !state.autoRefresh;
+      document.getElementById('countdown').textContent = state.autoRefresh ? `${state.countdown}s` : 'Off';
+    });
+
+    document.getElementById('refreshBtn').addEventListener('click', () => fetchLive(true));
+
+    setInterval(() => {
+      state.athletes.forEach(a => {
+        if (a.status === 'LIVE' && a.elapsedSec > 0) {
+          a.elapsedSec += 1;
+          const key = String(a.rowNumber || a.name);
+          const el = document.querySelector(`[data-elapsed-key="${CSS.escape(key)}"]`);
+          if (el) el.textContent = fmtSec(a.elapsedSec);
+        }
+      });
+      if (state.autoRefresh && !state.loading) {
+        state.countdown -= 1;
+        if (state.countdown <= 0) {
+          fetchLive(false);
+        } else {
+          document.getElementById('countdown').textContent = `${state.countdown}s`;
+        }
+      }
+    }, 1000);
+
+    fetchLive(false);
+  </script>
+</body>
+</html>
