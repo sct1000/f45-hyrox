@@ -463,6 +463,23 @@
       return `<span class="status-tag tag-up">⏳ ${esc(a.startWave || 'SCHEDULED')}</span>`;
     }
 
+    function dayRank(d) {
+      const k = String(d || '').trim().toLowerCase();
+      return ({ thursday: 0, thu: 0, friday: 1, fri: 1, saturday: 2, sat: 2, sunday: 3, sun: 3 })[k] ?? 9;
+    }
+
+    function compareChrono(a, b) {
+      const order = { LIVE: 0, FINISHED: 1, UPCOMING: 2, PENDING: 3 };
+      const oa = order[a.status] ?? 9;
+      const ob = order[b.status] ?? 9;
+      if (oa !== ob) return oa - ob;
+      const da = dayRank(a.day);
+      const db = dayRank(b.day);
+      if (da !== db) return da - db;
+      if ((a.startMins || 9999) !== (b.startMins || 9999)) return (a.startMins || 9999) - (b.startMins || 9999);
+      return String(a.name || '').localeCompare(String(b.name || ''));
+    }
+
     function render() {
       const q = state.search.trim().toLowerCase();
       const filtered = state.athletes.filter(a => {
@@ -470,7 +487,7 @@
         if (state.status !== 'ALL' && a.status !== state.status) return false;
         if (q && !(a.name + ' ' + a.division + ' ' + a.day + ' ' + a.bib).toLowerCase().includes(q)) return false;
         return true;
-      });
+      }).sort(compareChrono);
 
       document.getElementById('kpiLive').textContent = state.athletes.filter(a => a.status === 'LIVE').length;
       document.getElementById('kpiDone').textContent = state.athletes.filter(a => a.status === 'FINISHED').length;

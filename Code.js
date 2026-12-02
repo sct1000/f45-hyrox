@@ -6155,13 +6155,21 @@ function getLiveTrackingState(payload) {
   }
 
   const statusOrder = { LIVE: 0, FINISHED: 1, UPCOMING: 2, PENDING: 3 };
-  athletes.sort(function (a, b) {
+  const dayOrder = { thursday: 0, thu: 0, friday: 1, fri: 1, saturday: 2, sat: 2, sunday: 3, sun: 3 };
+  const compareChrono = function (a, b) {
     const oa = statusOrder[a.status] !== undefined ? statusOrder[a.status] : 9;
     const ob = statusOrder[b.status] !== undefined ? statusOrder[b.status] : 9;
     if (oa !== ob) return oa - ob;
+    const da = dayOrder[String(a.day || '').trim().toLowerCase()];
+    const db = dayOrder[String(b.day || '').trim().toLowerCase()];
+    const dNumA = da !== undefined ? da : 9;
+    const dNumB = db !== undefined ? db : 9;
+    if (dNumA !== dNumB) return dNumA - dNumB;
     if (a.startMins !== b.startMins) return a.startMins - b.startMins;
     return a.name.localeCompare(b.name);
-  });
+  };
+  athletes.sort(compareChrono);
+  pendingEntries.sort(compareChrono);
 
   const result = {
     eventId: raceCfg.id || 'anaheim2026',
