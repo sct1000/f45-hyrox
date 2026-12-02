@@ -6039,13 +6039,32 @@ function parseMikaTimingDetailHtml(html, entry) {
     currentStation = (entry.day ? entry.day + ' ' : '') + (entry.startWave || officialWave || 'Scheduled');
   }
 
-  const displayName = [entry.name, entry.partner1, entry.partner2, entry.partner3]
+  const formatMikaName = function (raw) {
+    const cleaned = String(raw || '').replace(/\s*\([A-Z]{2,3}\)\s*$/, '').trim();
+    if (!cleaned) return '';
+    const commaIdx = cleaned.indexOf(',');
+    if (commaIdx !== -1) {
+      const last = cleaned.slice(0, commaIdx).trim();
+      const first = cleaned.slice(commaIdx + 1).trim();
+      return (first && last) ? (first + ' ' + last) : cleaned;
+    }
+    return cleaned;
+  };
+
+  const hyroxMembers = [info['member 1'], info['member 2'], info['member 3'], info['member 4']]
+    .map(formatMikaName)
+    .filter(function (x) { return Boolean(x); });
+  const hyroxName = hyroxMembers.length > 0
+    ? hyroxMembers.join(' & ')
+    : formatMikaName(info['athlete']);
+
+  const sheetDisplayName = [entry.name, entry.partner1, entry.partner2, entry.partner3]
     .filter(function (x) { return Boolean(x && String(x).trim()); })
     .join(' & ');
 
   return {
     rowNumber: entry.rowNumber,
-    name: displayName || entry.name || 'Athlete',
+    name: hyroxName || sheetDisplayName || entry.name || 'Athlete',
     day: entry.day || '',
     startWave: entry.startWave || officialWave || '',
     startMins: entry.startMins || 9999,
