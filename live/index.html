@@ -531,7 +531,7 @@
                     `;
                   }).join('')}
                 </div>
-              ` : `<div class="sub">No splits recorded yet. Splits will appear automatically once ${esc(a.name)} crosses the start mat.</div>`}
+              ` : `<div class="sub">No splits recorded yet. Splits will appear automatically once ${esc(a.name)} ${a.name.includes(' & ') || /doubles|relay/i.test(a.division || '') ? 'cross' : 'crosses'} the start mat.</div>`}
             </div>
           ` : '';
 
