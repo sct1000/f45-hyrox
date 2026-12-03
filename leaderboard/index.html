@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>F45 Morgan Hill — HYROX Team Leaderboard</title>
+  <meta name="theme-color" content="#0b0f17" />
+  <link rel="icon" type="image/png" href="../live/icon-512.png" />
+  <link rel="apple-touch-icon" sizes="512x512" href="../live/icon-512.png" />
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --card: #121826;
+      --card-2: #0e1420;
+      --border: #232d42;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --primary: #3b82f6;
+      --primary-fg: #ffffff;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --gold: #ffd200;
+      --silver: #cbd5e1;
+      --bronze: #d97706;
+      --link: #60a5fa;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      font-size: 14px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: max(14px, env(safe-area-inset-top)) 14px max(40px, env(safe-area-inset-bottom));
+    }
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .badge-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .team-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      background: rgba(255, 210, 0, 0.14);
+      color: var(--gold);
+      border: 1px solid rgba(255, 210, 0, 0.35);
+    }
+    h1 {
+      margin: 6px 0 0;
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+    .sub { font-size: 12px; color: var(--muted); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; }
+    .actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 7px 11px;
+      border-radius: 9px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .btn:hover { border-color: var(--primary); }
+    .btn-primary { background: var(--primary); border-color: var(--primary); color: var(--primary-fg); }
+    .btn:disabled { opacity: 0.55; cursor: wait; }
+
+    .controls {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 14px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+    }
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .pill-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      white-space: nowrap;
+      scrollbar-width: none;
+    }
+    .pill-row::-webkit-scrollbar { display: none; }
+    .pill-btn {
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .pill-btn.active { background: var(--primary); color: var(--primary-fg); }
+    .select-input {
+      padding: 7px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      outline: none;
+      max-width: 100%;
+    }
+    .select-input:focus { border-color: var(--primary); }
+
+    .section-title {
+      margin: 18px 0 10px;
+      font-size: 14px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .board-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .board-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 11px 14px;
+      border-top: 1px solid var(--border);
+    }
+    .board-row:first-child { border-top: none; }
+    .board-row.top-1 { background: linear-gradient(90deg, rgba(255, 210, 0, 0.08), transparent 65%); }
+    .board-row.top-2 { background: linear-gradient(90deg, rgba(203, 213, 225, 0.06), transparent 65%); }
+    .board-row.top-3 { background: linear-gradient(90deg, rgba(217, 119, 6, 0.07), transparent 65%); }
+    .rank-badge {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 13px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .rank-1 { color: var(--gold); border-color: rgba(255, 210, 0, 0.45); background: rgba(255, 210, 0, 0.12); }
+    .rank-2 { color: var(--silver); border-color: rgba(203, 213, 225, 0.4); background: rgba(203, 213, 225, 0.1); }
+    .rank-3 { color: var(--bronze); border-color: rgba(217, 119, 6, 0.45); background: rgba(217, 119, 6, 0.12); }
+
+    .row-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex: 1;
+    }
+    .row-name {
+      font-weight: 700;
+      font-size: 14px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .row-right {
+      text-align: right;
+      flex-shrink: 0;
+    }
+    .row-time {
+      font-size: 15px;
+      font-weight: 800;
+    }
+    .live-dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--success);
+      margin-right: 4px;
+    }
+
+    .leaders-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+    @media (min-width: 640px) {
+      .leaders-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    .leader-tile {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      cursor: pointer;
+      transition: border-color 0.15s;
+    }
+    .leader-tile:hover { border-color: var(--primary); }
+    .leader-tile.active { border-color: var(--gold); background: rgba(255, 210, 0, 0.06); }
+
+    .error-banner {
+      margin-top: 12px;
+      padding: 12px;
+      border-radius: 10px;
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      color: #fecaca;
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div>
+        <div class="badge-row">
+          <span class="team-pill">🏆 TEAM LEADERBOARD</span>
+          <span class="sub" id="eventSubtitle">HYROX Anaheim 2026</span>
+        </div>
+        <h1>🏁 F45 Morgan Hill — Private Leaderboard</h1>
+      </div>
+      <div class="actions">
+        <a href="../live/" class="btn">📡 Live Tracker</a>
+        <a href="../" class="btn">← Race Hub</a>
+        <button id="refreshBtn" class="btn btn-primary">↻ Refresh</button>
+      </div>
+    </div>
+
+    <div class="controls">
+      <div class="controls-row">
+        <div class="pill-row" id="dayFilters">
+          <button data-day="ALL" class="pill-btn active">All Days</button>
+          <button data-day="Thursday" class="pill-btn">Thu</button>
+          <button data-day="Friday" class="pill-btn">Fri</button>
+          <button data-day="Saturday" class="pill-btn">Sat</button>
+          <button data-day="Sunday" class="pill-btn">Sun</button>
+        </div>
+        <select id="divisionFilter" class="select-input" aria-label="Filter by division">
+          <option value="ALL">All Divisions</option>
+        </select>
+      </div>
+      <div class="controls-row">
+        <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:220px;">
+          <label for="metricSelect" class="sub" style="white-space:nowrap;">Rank by:</label>
+          <select id="metricSelect" class="select-input" style="flex:1;">
+            <option value="OVERALL">🏆 Overall Finish Time</option>
+            <option value="RUN_TOTAL">🏃 Run Total (8 km)</option>
+            <option value="WORKOUT_TOTAL">🏋️ Workout Total (8 Stations)</option>
+            <option value="ROXZONE">🔄 Roxzone Time</option>
+            <optgroup label="Workout Stations">
+              <option value="1000m SkiErg">1000m SkiErg</option>
+              <option value="50m Sled Push">50m Sled Push</option>
+              <option value="50m Sled Pull">50m Sled Pull</option>
+              <option value="80m Burpee Broad Jump">80m Burpee Broad Jump</option>
+              <option value="1000m Row">1000m Row</option>
+              <option value="200m Farmers Carry">200m Farmers Carry</option>
+              <option value="100m Sandbag Lunges">100m Sandbag Lunges</option>
+              <option value="Wall Balls">Wall Balls</option>
+            </optgroup>
+            <optgroup label="1 km Runs">
+              <option value="Running 1">Running 1</option>
+              <option value="Running 2">Running 2</option>
+              <option value="Running 3">Running 3</option>
+              <option value="Running 4">Running 4</option>
+              <option value="Running 5">Running 5</option>
+              <option value="Running 6">Running 6</option>
+              <option value="Running 7">Running 7</option>
+              <option value="Running 8">Running 8</option>
+            </optgroup>
+          </select>
+        </div>
+        <label class="sub" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
+          <input type="checkbox" id="includeEstToggle" checked />
+          Include est. runs
+        </label>
+      </div>
+    </div>
+
+    <div class="sub" id="statusLine" style="margin-top:10px;">Loading team results...</div>
+    <div id="errorBox" class="error-banner" style="display:none"></div>
+
+    <div class="section-title">
+      <span id="boardHeading">🏆 Overall Finish Time</span>
+      <span class="sub" id="boardCount"></span>
+    </div>
+    <div id="leaderboardList" class="board-card"></div>
+
+    <div class="section-title">
+      <span>🥇 Team Leaders by Station &amp; Run</span>
+      <span class="sub">Tap any tile to view full ranking</span>
+    </div>
+    <div id="leadersGrid" class="leaders-grid"></div>
+  </div>
+
+  <script>
+    const SCRIPT_API_URL = 'https://script.google.com/macros/s/AKfycbz6EGMxjderUNj_UaP8eYquNdXSv9vnONDBbN674-WwPpd2kfiKKH_j3T3ZtlJjdq1eog/exec';
+    const STATIONS = [
+      '1000m SkiErg', '50m Sled Push', '50m Sled Pull', '80m Burpee Broad Jump',
+      '1000m Row', '200m Farmers Carry', '100m Sandbag Lunges', 'Wall Balls'
+    ];
+    const RUNS = [
+      'Running 1', 'Running 2', 'Running 3', 'Running 4',
+      'Running 5', 'Running 6', 'Running 7', 'Running 8'
+    ];
+
+    const state = {
+      athletes: [],
+      day: 'ALL',
+      division: 'ALL',
+      metric: 'OVERALL',
+      includeEst: true,
+      loading: false
+    };
+
+    function esc(s) {
+      return String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function parseSec(str) {
+      const m = String(str || '').trim().match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+      if (!m) return 0;
+      return m[3] !== undefined
+        ? parseInt(m[1], 10) * 3600 + parseInt(m[2], 10) * 60 + parseInt(m[3], 10)
+        : parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+    }
+
+    function fmtSec(sec) {
+      if (!sec || sec <= 0) return '—';
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const s = Math.floor(sec % 60);
+      const mm = String(m).padStart(2, '0');
+      const ss = String(s).padStart(2, '0');
+      return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+    }
+
+    function getMetricForAthlete(a, metric, includeEst) {
+      const splits = a.splits || [];
+      if (metric === 'OVERALL') {
+        const sec = a.status === 'FINISHED' ? parseSec(a.overallTime) : 0;
+        return sec > 0 ? { sec, label: a.overallTime, sub: [a.runTotal ? `Run ${a.runTotal}` : '', a.roxzoneTime ? `Rox ${a.roxzoneTime}` : ''].filter(Boolean).join(' · ') } : null;
+      }
+      if (metric === 'ROXZONE') {
+        const sec = parseSec(a.roxzoneTime);
+        return sec > 0 ? { sec, label: a.roxzoneTime, sub: a.division } : null;
+      }
+      if (metric === 'RUN_TOTAL') {
+        const official = parseSec(a.runTotal);
+        if (official > 0) return { sec: official, label: a.runTotal, sub: a.avgRunPace || '' };
+        const runSplits = splits.filter(s => RUNS.includes(s.name) && (includeEst || !s.est));
+        if (runSplits.length === 8) {
+          const sum = runSplits.reduce((acc, s) => acc + parseSec(s.time), 0);
+          const hasEst = runSplits.some(s => s.est);
+          return sum > 0 ? { sec: sum, label: fmtSec(sum), est: hasEst, sub: hasEst ? 'Includes est. run(s)' : '8/8 runs' } : null;
+        }
+        return null;
+      }
+      if (metric === 'WORKOUT_TOTAL') {
+        const official = parseSec(a.workoutTotal);
+        if (official > 0) return { sec: official, label: a.workoutTotal, sub: '8/8 stations' };
+        const stSplits = splits.filter(s => STATIONS.includes(s.name));
+        if (stSplits.length === 8) {
+          const sum = stSplits.reduce((acc, s) => acc + parseSec(s.time), 0);
+          return sum > 0 ? { sec: sum, label: fmtSec(sum), sub: '8/8 stations' } : null;
+        }
+        return null;
+      }
+      const sp = splits.find(s => s.name === metric);
+      if (!sp || !sp.time) return null;
+      if (!includeEst && sp.est) return null;
+      const sec = parseSec(sp.time);
+      if (!sec) return null;
+      return {
+        sec,
+        label: sp.time,
+        est: Boolean(sp.est),
+        sub: sp.place ? `HYROX #${sp.place}` : (sp.est ? 'Estimated' : '')
+      };
+    }
+
+    function filteredPool() {
+      return state.athletes.filter(a => {
+        if (state.day !== 'ALL' && String(a.day || '').toLowerCase() !== state.day.toLowerCase()) return false;
+        if (state.division !== 'ALL' && String(a.division || '') !== state.division) return false;
+        return a.status === 'FINISHED' || a.status === 'LIVE';
+      });
+    }
+
+    function populateDivisions() {
+      const sel = document.getElementById('divisionFilter');
+      const cur = state.division;
+      const divs = Array.from(new Set(state.athletes.map(a => a.division).filter(Boolean))).sort();
+      sel.innerHTML = `<option value="ALL">All Divisions</option>` + divs.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
+      sel.value = divs.includes(cur) ? cur : 'ALL';
+      state.division = sel.value;
+    }
+
+    function render() {
+      const pool = filteredPool();
+      const sel = document.getElementById('metricSelect');
+      const optText = sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].textContent : state.metric;
+      document.getElementById('boardHeading').textContent = optText;
+
+      const ranked = [];
+      for (const a of pool) {
+        const m = getMetricForAthlete(a, state.metric, state.includeEst);
+        if (m) ranked.push({ athlete: a, metric: m });
+      }
+      ranked.sort((x, y) => x.metric.sec - y.metric.sec);
+
+      document.getElementById('boardCount').textContent = `${ranked.length} ranked`;
+      const listEl = document.getElementById('leaderboardList');
+
+      if (!state.athletes.length && state.loading) {
+        listEl.innerHTML = `<div class="board-row"><span class="sub">Loading F45 Morgan Hill team results...</span></div>`;
+      } else if (!ranked.length) {
+        listEl.innerHTML = `<div class="board-row"><span class="sub">No recorded times for this filter yet.</span></div>`;
+      } else {
+        const leaderSec = ranked[0].metric.sec;
+        listEl.innerHTML = ranked.map((item, idx) => {
+          const rank = idx + 1;
+          const a = item.athlete;
+          const m = item.metric;
+          const diffSec = m.sec - leaderSec;
+          const diffStr = rank === 1 ? 'Leader' : `+${fmtSec(diffSec)}`;
+          const rankClass = rank <= 3 ? `rank-${rank}` : '';
+          const rowClass = rank <= 3 ? `top-${rank}` : '';
+          const medal = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : rank;
+          return `
+            <div class="board-row ${rowClass}">
+              <div class="row-left">
+                <span class="rank-badge ${rankClass}">${medal}</span>
+                <div style="min-width:0">
+                  <div class="row-name">${a.status === 'LIVE' ? '<span class="live-dot" title="On Course"></span>' : ''}${esc(a.name)}</div>
+                  <div class="sub">${esc(String(a.day || '').slice(0, 3))} · ${esc(a.division)}${m.sub ? ` · ${esc(m.sub)}` : ''}</div>
+                </div>
+              </div>
+              <div class="row-right">
+                <div class="row-time mono" style="color:${m.est ? 'var(--warning)' : 'var(--text)'}">${m.est ? '~' : ''}${esc(m.label)}</div>
+                <div class="sub mono">${esc(diffStr)}</div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      const leaderMetrics = ['OVERALL', 'RUN_TOTAL', 'WORKOUT_TOTAL', 'ROXZONE', ...STATIONS, ...RUNS];
+      const leadersEl = document.getElementById('leadersGrid');
+      leadersEl.innerHTML = leaderMetrics.map(metricKey => {
+        let best = null;
+        let count = 0;
+        for (const a of pool) {
+          const m = getMetricForAthlete(a, metricKey, state.includeEst);
+          if (m) {
+            count++;
+            if (!best || m.sec < best.metric.sec) best = { athlete: a, metric: m };
+          }
+        }
+        const labelMap = {
+          OVERALL: '🏆 Overall Time',
+          RUN_TOTAL: '🏃 Run Total',
+          WORKOUT_TOTAL: '🏋️ Workout Total',
+          ROXZONE: '🔄 Roxzone'
+        };
+        const title = labelMap[metricKey] || metricKey;
+        const activeCls = state.metric === metricKey ? 'active' : '';
+        return `
+          <div class="leader-tile ${activeCls}" data-metric="${esc(metricKey)}">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+              <span style="font-weight:700;font-size:12px;">${esc(title)}</span>
+              <span class="sub mono">${count}</span>
+            </div>
+            ${best ? `
+              <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:6px;">
+                <span style="font-weight:700;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">🥇 ${esc(best.athlete.name)}</span>
+                <span class="mono" style="font-weight:800;color:${best.metric.est ? 'var(--warning)' : 'var(--gold)'};flex-shrink:0;">${best.metric.est ? '~' : ''}${esc(best.metric.label)}</span>
+              </div>
+              <div class="sub">${esc(best.athlete.division)}</div>
+            ` : `<div class="sub" style="margin-top:6px;">No times yet</div>`}
+          </div>
+        `;
+      }).join('');
+
+      document.querySelectorAll('.leader-tile[data-metric]').forEach(tile => {
+        tile.addEventListener('click', () => {
+          const m = tile.getAttribute('data-metric');
+          state.metric = m;
+          document.getElementById('metricSelect').value = m;
+          render();
+          document.getElementById('boardHeading').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        });
+      });
+    }
+
+    async function loadLeaderboard(forceRefresh) {
+      if (state.loading) return;
+      state.loading = true;
+      const btn = document.getElementById('refreshBtn');
+      const errBox = document.getElementById('errorBox');
+      btn.disabled = true;
+      btn.textContent = '↻ Syncing...';
+      errBox.style.display = 'none';
+      render();
+
+      try {
+        const qs = new URLSearchParams({
+          api: '1',
+          action: 'getLiveTracking',
+          forceRefresh: forceRefresh ? '1' : '0',
+          _: String(Date.now())
+        });
+        const resp = await fetch(`${SCRIPT_API_URL}?${qs.toString()}`, { cache: 'no-store' });
+        const data = await resp.json();
+        if (!data.ok) throw new Error(data.error || 'Failed to load leaderboard');
+        const s = data.state || {};
+        state.athletes = s.athletes || [];
+        populateDivisions();
+        document.getElementById('eventSubtitle').textContent = s.eventName || 'HYROX Anaheim 2026';
+        const ts = s.updatedAt ? new Date(s.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
+        document.getElementById('statusLine').textContent = `Updated ${ts}${s.fromCache ? ' (cached)' : ''} · Ranks include finished & live splits`;
+      } catch (err) {
+        errBox.style.display = 'block';
+        errBox.textContent = 'Error loading leaderboard: ' + (err.message || err);
+      } finally {
+        state.loading = false;
+        btn.disabled = false;
+        btn.textContent = '↻ Refresh';
+        render();
+      }
+    }
+
+    document.querySelectorAll('#dayFilters .pill-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.day = btn.getAttribute('data-day');
+        document.querySelectorAll('#dayFilters .pill-btn').forEach(b => b.classList.toggle('active', b === btn));
+        render();
+      });
+    });
+
+    document.getElementById('divisionFilter').addEventListener('change', e => {
+      state.division = e.target.value;
+      render();
+    });
+
+    document.getElementById('metricSelect').addEventListener('change', e => {
+      state.metric = e.target.value;
+      render();
+    });
+
+    document.getElementById('includeEstToggle').addEventListener('change', e => {
+      state.includeEst = e.target.checked;
+      render();
+    });
+
+    document.getElementById('refreshBtn').addEventListener('click', () => loadLeaderboard(true));
+
+    loadLeaderboard(false);
+  </script>
+</body>
+</html>
