@@ -6028,15 +6028,27 @@ function parseMikaTimingDetailHtml(html, entry) {
   }
 
   const latestCp = checkpoints.length > 0 ? checkpoints[checkpoints.length - 1] : null;
+  let maxCp = null;
+  let maxCpSec = 0;
+  for (let i = 0; i < checkpoints.length; i++) {
+    const cp = checkpoints[i];
+    const cpSec = parseDurationSeconds_(cp.elapsed);
+    if (String(cp.diff || '').trim().indexOf('-') === 0) continue;
+    if (cpSec >= maxCpSec) {
+      maxCpSec = cpSec;
+      maxCp = cp;
+    }
+  }
+  const refCp = maxCp || latestCp;
   const fallbackLiveSec = completedSumSec + parseDurationSeconds_(roxzoneTime);
   const elapsedSec = status === 'FINISHED'
     ? overallSec
-    : (latestCp ? parseDurationSeconds_(latestCp.elapsed) : fallbackLiveSec);
+    : Math.max(refCp ? parseDurationSeconds_(refCp.elapsed) : 0, fallbackLiveSec);
 
   let startedAtMs = 0;
-  if (status === 'LIVE' && latestCp && latestCp.timeOfDay) {
-    const todSec = parseDurationSeconds_(latestCp.timeOfDay);
-    const cpElapSec = parseDurationSeconds_(latestCp.elapsed);
+  if (status === 'LIVE' && refCp && refCp.timeOfDay) {
+    const todSec = parseDurationSeconds_(refCp.timeOfDay);
+    const cpElapSec = parseDurationSeconds_(refCp.elapsed);
     if (todSec > 0 && cpElapSec > 0 && todSec >= cpElapSec) {
       const startSecOfDay = todSec - cpElapSec;
       try {
@@ -6053,8 +6065,8 @@ function parseMikaTimingDetailHtml(html, entry) {
   }
 
   const avgRunPace = runCount > 0 ? formatDurationSeconds_(Math.round(runSumSec / runCount)) + ' /km' : '';
-  const checkpointAtMs = (startedAtMs > 0 && latestCp)
-    ? (startedAtMs + parseDurationSeconds_(latestCp.elapsed) * 1000)
+  const checkpointAtMs = (startedAtMs > 0 && refCp)
+    ? (startedAtMs + parseDurationSeconds_(refCp.elapsed) * 1000)
     : 0;
 
   let projectedFinish = '';
@@ -6070,7 +6082,7 @@ function parseMikaTimingDetailHtml(html, entry) {
   } else if (status === 'FINISHED') {
     currentStation = 'Finished';
   } else if (status === 'LIVE') {
-    currentStation = latestCp ? latestCp.name : (nextSegment || 'On Course');
+    currentStation = refCp ? refCp.name : (nextSegment || 'On Course');
   } else {
     currentStation = (entry.day ? entry.day + ' ' : '') + (entry.startWave || officialWave || 'Scheduled');
   }
@@ -6142,8 +6154,8 @@ function getLiveTrackingState(payload) {
   const raceCfg = getRaceConfig(p.eventId);
 
   const cache = CacheService.getScriptCache();
-  const cacheKey = 'live_tracking_v5_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
-  const staticCacheKey = 'live_tracking_static_v5_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
+  const cacheKey = 'live_tracking_v6_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
+  const staticCacheKey = 'live_tracking_static_v6_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
   const throttleKey = cacheKey + '_throttle';
 
   if (!forceRefresh || cache.get(throttleKey)) {
