@@ -804,11 +804,13 @@
             </div>
           ` : '';
 
-          const penSuffix = penInfo ? ` (incl. ${esc(penInfo.totalLabel)})` : (a.bonus ? ' (incl. bonus)' : '');
+          const penSuffix = penInfo
+            ? ` <span style="color:var(--warning)">(incl. ${esc(penInfo.totalLabel)})</span>`
+            : (a.bonus ? ' <span style="color:var(--success)">(incl. bonus)</span>' : '');
           const liveLabel = a.status === 'DQ'
             ? 'Result'
             : (a.status === 'FINISHED'
-              ? (penInfo ? `Official${penSuffix}` : (a.bonus ? `Official${penSuffix}` : 'Official Time'))
+              ? (penInfo || a.bonus ? `Official${penSuffix}` : 'Official Time')
               : (a.status === 'LIVE' ? `${a.startedAtMs > 0 ? 'Elapsed' : 'Last Split'}${penSuffix}` : 'Start Wave'));
           const liveDisplay = a.status === 'DQ'
             ? (a.overallTime || 'DQ')
