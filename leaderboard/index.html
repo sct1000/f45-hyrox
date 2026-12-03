@@ -277,13 +277,10 @@
     </div>
     <div class="controls" style="margin-top:0;margin-bottom:10px;">
       <div class="controls-row">
+        <span class="sub">Total 8 km run time</span>
         <select id="runsDivisionFilter" class="select-input" aria-label="Filter combined runs by division">
           <option value="ALL">All Divisions</option>
         </select>
-        <label class="sub" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
-          <input type="checkbox" id="includeEstToggle" checked />
-          Include est. runs
-        </label>
       </div>
     </div>
     <div id="runsCombinedBoard" class="board-card"></div>
@@ -295,7 +292,7 @@
     <div class="controls" style="margin-top:0;margin-bottom:14px;">
       <div class="controls-row">
         <div class="pill-row" id="stationGroupPills">
-          <button data-group="STATIONS" class="pill-btn active">Stations &amp; Totals</button>
+          <button data-group="STATIONS" class="pill-btn active">Stations</button>
           <button data-group="RUNS" class="pill-btn">1 km Runs</button>
           <button data-group="ALL" class="pill-btn">All</button>
         </div>
@@ -525,14 +522,9 @@
       const stationKeys = state.stationGroup === 'RUNS'
         ? RUNS
         : (state.stationGroup === 'ALL'
-          ? ['WORKOUT_TOTAL', 'ROXZONE', ...STATIONS, ...RUNS]
-          : ['WORKOUT_TOTAL', 'ROXZONE', ...STATIONS]);
+          ? [...STATIONS, ...RUNS]
+          : STATIONS);
 
-      const labelMap = {
-        RUN_TOTAL: '🏃 Run Total (8 km)',
-        WORKOUT_TOTAL: '🏋️ Workout Total (8 Stations)',
-        ROXZONE: '🔄 Roxzone Time'
-      };
       const stationEl = document.getElementById('stationBoardsList');
       document.getElementById('stationBoardCount').textContent = `${stationKeys.length} boards`;
 
@@ -547,7 +539,7 @@
             if (m) ranked.push({ athlete: a, metric: m });
           }
           ranked.sort((x, y) => x.metric.sec - y.metric.sec);
-          const title = labelMap[metricKey] || metricKey;
+          const title = metricKey;
           return `
             <div>
               <div style="display:flex;justify-content:space-between;align-items:baseline;margin:0 2px 6px;">
@@ -612,11 +604,6 @@
 
     document.getElementById('stationDivisionFilter').addEventListener('change', e => {
       state.stationDivision = e.target.value;
-      render();
-    });
-
-    document.getElementById('includeEstToggle').addEventListener('change', e => {
-      state.includeEst = e.target.checked;
       render();
     });
 
