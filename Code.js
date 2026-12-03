@@ -6034,6 +6034,36 @@ function parseMikaTimingDetailHtml(html, entry) {
         runCount++;
         completedSplits.push({ name: segLabel, time: formatDurationSeconds_(infSec), place: '', est: true });
       }
+    } else if (segLabel.indexOf('Running ') !== 0 && i + 1 < HYROX_STANDARD_SEGMENTS.length) {
+      const stInKey = segLabel.toLowerCase() + ' in';
+      const stInSec = cpMap[stInKey] || 0;
+      const nextRunMatch = splitMap[HYROX_STANDARD_SEGMENTS[i + 1].toLowerCase()] || null;
+      const nextRunSec = nextRunMatch ? parseDurationSeconds_(nextRunMatch.time) : 0;
+      const nextStInKey = (i + 2 < HYROX_STANDARD_SEGMENTS.length)
+        ? (HYROX_STANDARD_SEGMENTS[i + 2].toLowerCase() + ' in')
+        : '';
+      if (stInSec > 0 && nextRunSec > 0) {
+        let afterSec = 0;
+        let seenStIn = false;
+        for (let c = 0; c < checkpoints.length; c++) {
+          const ck = String(checkpoints[c].name || '').toLowerCase();
+          const cs = parseDurationSeconds_(checkpoints[c].elapsed);
+          if (!seenStIn) {
+            if (ck === stInKey && cs === stInSec) seenStIn = true;
+            continue;
+          }
+          if (cs > stInSec && (ck === 'rox in' || (nextStInKey && ck === nextStInKey))) {
+            afterSec = cs;
+            break;
+          }
+        }
+        if (afterSec > stInSec && (afterSec - stInSec) > nextRunSec) {
+          const infStSec = (afterSec - stInSec) - nextRunSec;
+          completedSegments++;
+          lastCompletedIdx = i;
+          completedSplits.push({ name: segLabel, time: formatDurationSeconds_(infStSec), place: '', est: true });
+        }
+      }
     }
   }
   const nextSegment = (lastCompletedIdx + 1 < HYROX_STANDARD_SEGMENTS.length)
@@ -6190,8 +6220,8 @@ function getLiveTrackingState(payload) {
   const raceCfg = getRaceConfig(p.eventId);
 
   const cache = CacheService.getScriptCache();
-  const cacheKey = 'live_tracking_v9_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
-  const staticCacheKey = 'live_tracking_static_v9_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
+  const cacheKey = 'live_tracking_v10_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
+  const staticCacheKey = 'live_tracking_static_v10_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
   const throttleKey = cacheKey + '_throttle';
 
   if (!forceRefresh || cache.get(throttleKey)) {
