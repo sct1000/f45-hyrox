@@ -577,6 +577,13 @@
       return a.elapsedSec || 0;
     }
 
+    function liveSegmentSec(a) {
+      if (a.status === 'LIVE' && a.checkpointAtMs > 0) {
+        return Math.max(0, Math.floor((Date.now() - a.checkpointAtMs) / 1000));
+      }
+      return 0;
+    }
+
     function expandSplits(a) {
       const byName = {};
       (a.splits || []).forEach(sp => {
@@ -680,7 +687,7 @@
 
               <div class="progress-wrap">
                 <div class="progress-head">
-                  <span style="color:${a.status === 'LIVE' ? 'var(--success)' : 'var(--muted)'};font-weight:600">${esc(a.currentStation || 'Scheduled')}</span>
+                  <span style="color:${a.status === 'LIVE' ? 'var(--success)' : 'var(--muted)'};font-weight:600">${esc(a.currentStation || 'Scheduled')}${a.status === 'LIVE' && a.checkpointAtMs > 0 ? ` · <span class="mono" data-seg-key="${esc(key)}">${esc(fmtSec(liveSegmentSec(a)) || '00:00')}</span>` : ''}</span>
                   <span class="mono sub">${a.completedSegments || 0} / 16</span>
                 </div>
                 <div class="bar-bg"><div class="bar-fill" style="width:${pct}%;background:${barColor}"></div></div>
@@ -843,6 +850,10 @@
           const key = String(a.rowNumber || a.name);
           const el = document.querySelector(`[data-elapsed-key="${CSS.escape(key)}"]`);
           if (el) el.textContent = fmtSec(liveElapsedSec(a));
+          if (a.checkpointAtMs > 0) {
+            const segEl = document.querySelector(`[data-seg-key="${CSS.escape(key)}"]`);
+            if (segEl) segEl.textContent = fmtSec(liveSegmentSec(a)) || '00:00';
+          }
         }
       });
       if (state.autoRefresh && !state.loading) {
