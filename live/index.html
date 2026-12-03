@@ -694,6 +694,10 @@
       return 0;
     }
 
+    function shortSegName(s) {
+      return String(s || '').replace(/\bRunning\s+(\d+)\b/gi, 'Run $1');
+    }
+
     function expandSplits(a) {
       const byName = {};
       (a.splits || []).forEach(sp => {
@@ -796,7 +800,7 @@
                       : (sp.est ? ' <span style="color:var(--muted);font-weight:400">(est)</span>' : (sp.place ? ` <span style="color:var(--muted);font-weight:400">(#${esc(sp.place)})</span>` : ''));
                     return `
                       <div class="split-row ${isCur ? 'current' : ''}">
-                        <span style="color:${sp.time ? 'var(--text)' : isCur ? 'var(--success)' : 'var(--muted)'}">${idx + 1}. ${esc(sp.name)}${isCur ? ' • Now' : ''}</span>
+                        <span style="color:${sp.time ? 'var(--text)' : isCur ? 'var(--success)' : 'var(--muted)'}">${idx + 1}. ${esc(shortSegName(sp.name))}${isCur ? ' • Now' : ''}</span>
                         ${isCur && a.checkpointAtMs > 0
                           ? `<span class="mono" style="font-weight:700;color:var(--success)" data-seg-drawer-key="${esc(key)}">${esc(fmtSegSec(liveSegmentSec(a)))}</span>`
                           : `<span class="mono" style="font-weight:${sp.time ? '700' : '400'};color:${sp.est ? 'var(--warning)' : (sp.time ? 'var(--text)' : 'var(--muted)')}">${sp.time ? `${sp.est ? '~' : ''}${esc(sp.time)}${rightMeta}` : '—'}</span>`}
@@ -847,7 +851,7 @@
 
               <div class="progress-wrap">
                 <div class="progress-head">
-                  <span style="color:${a.status === 'LIVE' ? 'var(--success)' : 'var(--muted)'};font-weight:600">${esc((a.currentStation || 'Scheduled').replace(/\s+In$/i, ''))}${a.status === 'LIVE' && a.checkpointAtMs > 0 ? ` · <span class="mono" data-seg-key="${esc(key)}">${esc(fmtSegSec(liveSegmentSec(a)))}</span>` : ''}</span>
+                  <span style="color:${a.status === 'LIVE' ? 'var(--success)' : 'var(--muted)'};font-weight:600">${esc(shortSegName((a.currentStation || 'Scheduled').replace(/\s+In$/i, '')))}${a.status === 'LIVE' && a.checkpointAtMs > 0 ? ` · <span class="mono" data-seg-key="${esc(key)}">${esc(fmtSegSec(liveSegmentSec(a)))}</span>` : ''}</span>
                   <span class="mono sub">${a.completedSegments || 0} / 16</span>
                 </div>
                 <div class="bar-bg"><div class="bar-fill" style="width:${pct}%;background:${barColor}"></div></div>
