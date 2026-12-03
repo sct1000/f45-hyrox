@@ -286,16 +286,12 @@
     <div id="runsCombinedBoard" class="board-card"></div>
 
     <div class="section-title" style="margin-top:26px;">
-      <span>🏋️ Leaderboards by Station &amp; Run</span>
+      <span>🏋️ Leaderboards by Station</span>
       <span class="sub" id="stationBoardCount"></span>
     </div>
     <div class="controls" style="margin-top:0;margin-bottom:14px;">
       <div class="controls-row">
-        <div class="pill-row" id="stationGroupPills">
-          <button data-group="STATIONS" class="pill-btn active">Stations</button>
-          <button data-group="RUNS" class="pill-btn">1 km Runs</button>
-          <button data-group="ALL" class="pill-btn">All</button>
-        </div>
+        <span class="sub">All 8 workout stations</span>
         <select id="stationDivisionFilter" class="select-input" aria-label="Filter station leaderboards by division">
           <option value="ALL">All Divisions</option>
         </select>
@@ -519,17 +515,13 @@
         ? pool
         : pool.filter(a => a.division === state.stationDivision);
 
-      const stationKeys = state.stationGroup === 'RUNS'
-        ? RUNS
-        : (state.stationGroup === 'ALL'
-          ? [...STATIONS, ...RUNS]
-          : STATIONS);
+      const stationKeys = STATIONS;
 
       const stationEl = document.getElementById('stationBoardsList');
-      document.getElementById('stationBoardCount').textContent = `${stationKeys.length} boards`;
+      document.getElementById('stationBoardCount').textContent = `${stationKeys.length} stations`;
 
       if (!state.athletes.length && state.loading) {
-        stationEl.innerHTML = `<div class="board-card"><div class="board-row"><span class="sub">Loading station &amp; run splits...</span></div></div>`;
+        stationEl.innerHTML = `<div class="board-card"><div class="board-row"><span class="sub">Loading station splits...</span></div></div>`;
       } else {
         const showDiv = state.stationDivision === 'ALL';
         stationEl.innerHTML = stationKeys.map(metricKey => {
@@ -588,14 +580,6 @@
         render();
       }
     }
-
-    document.querySelectorAll('#stationGroupPills .pill-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        state.stationGroup = btn.getAttribute('data-group');
-        document.querySelectorAll('#stationGroupPills .pill-btn').forEach(b => b.classList.toggle('active', b === btn));
-        render();
-      });
-    });
 
     document.getElementById('runsDivisionFilter').addEventListener('change', e => {
       state.runsDivision = e.target.value;
