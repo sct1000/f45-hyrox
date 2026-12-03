@@ -124,6 +124,17 @@
       border: 1px solid var(--border);
       border-radius: 12px;
       padding: 12px;
+      text-align: left;
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s, transform 0.1s;
+    }
+    .kpi:hover { border-color: rgba(59, 130, 246, 0.6); }
+    .kpi:active { transform: scale(0.985); }
+    .kpi.active {
+      border-color: var(--primary);
+      background: rgba(59, 130, 246, 0.1);
     }
     .kpi-label { font-size: 12px; color: var(--muted); }
     .kpi-val {
@@ -424,11 +435,11 @@
       </div>
     </div>
 
-    <div class="kpi-grid">
-      <div class="kpi"><div class="kpi-label">Racing Now</div><div class="kpi-val" style="color:var(--success)" id="kpiLive">—</div></div>
-      <div class="kpi"><div class="kpi-label">Finished</div><div class="kpi-val" style="color:var(--link)" id="kpiDone">—</div></div>
-      <div class="kpi"><div class="kpi-label">Upcoming</div><div class="kpi-val" style="color:var(--warning)" id="kpiUpcoming">—</div></div>
-      <div class="kpi"><div class="kpi-label">Tracked Athletes</div><div class="kpi-val" id="kpiTotal">—</div></div>
+    <div class="kpi-grid" id="kpiGrid">
+      <button type="button" class="kpi" data-kpi-status="LIVE"><div class="kpi-label">Racing Now</div><div class="kpi-val" style="color:var(--success)" id="kpiLive">—</div></button>
+      <button type="button" class="kpi" data-kpi-status="FINISHED"><div class="kpi-label">Finished</div><div class="kpi-val" style="color:var(--link)" id="kpiDone">—</div></button>
+      <button type="button" class="kpi" data-kpi-status="UPCOMING"><div class="kpi-label">Upcoming</div><div class="kpi-val" style="color:var(--warning)" id="kpiUpcoming">—</div></button>
+      <button type="button" class="kpi active" data-kpi-status="ALL"><div class="kpi-label">Tracked Athletes</div><div class="kpi-val" id="kpiTotal">—</div></button>
     </div>
 
     <div class="filters">
@@ -762,11 +773,30 @@
       });
     });
 
+    function setStatusFilter(nextStatus, scrollToResults) {
+      state.status = nextStatus;
+      document.querySelectorAll('#statusFilters .seg-btn').forEach(b => {
+        b.classList.toggle('active', b.getAttribute('data-status') === nextStatus);
+      });
+      document.querySelectorAll('#kpiGrid .kpi').forEach(k => {
+        k.classList.toggle('active', k.getAttribute('data-kpi-status') === nextStatus);
+      });
+      render();
+      if (scrollToResults) {
+        const listEl = document.getElementById('athleteList');
+        if (listEl) listEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    }
+
     document.querySelectorAll('#statusFilters .seg-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        state.status = btn.getAttribute('data-status');
-        document.querySelectorAll('#statusFilters .seg-btn').forEach(b => b.classList.toggle('active', b === btn));
-        render();
+      btn.addEventListener('click', () => setStatusFilter(btn.getAttribute('data-status'), false));
+    });
+
+    document.querySelectorAll('#kpiGrid .kpi').forEach(card => {
+      card.addEventListener('click', () => {
+        const target = card.getAttribute('data-kpi-status');
+        const next = (target !== 'ALL' && state.status === target) ? 'ALL' : target;
+        setStatusFilter(next, true);
       });
     });
 
