@@ -324,6 +324,10 @@
       return String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     }
 
+    function formatDiv(d) {
+      return String(d || '').replace(/\s+Open$/i, '').trim();
+    }
+
     function parseSec(str) {
       const m = String(str || '').trim().match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
       if (!m) return 0;
@@ -429,7 +433,7 @@
         const rankClass = rank <= 3 ? `rank-${rank}` : '';
         const rowClass = rank <= 3 ? `top-${rank}` : '';
         const medal = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : rank;
-        const subText = [showDivision ? a.division : '', m.sub].filter(Boolean).join(' · ');
+        const subText = [showDivision ? formatDiv(a.division) : '', m.sub].filter(Boolean).join(' · ');
         return `
           <div class="board-row ${rowClass}">
             <div class="row-left">
@@ -451,7 +455,7 @@
     function populateDivisionSelect(selectId, currentVal, divisions) {
       const sel = document.getElementById(selectId);
       if (!sel) return currentVal;
-      sel.innerHTML = `<option value="ALL">All Divisions</option>` + divisions.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
+      sel.innerHTML = `<option value="ALL">All Divisions</option>` + divisions.map(d => `<option value="${esc(d)}">${esc(formatDiv(d))}</option>`).join('');
       sel.value = divisions.includes(currentVal) ? currentVal : 'ALL';
       return sel.value;
     }
@@ -482,7 +486,7 @@
           return `
             <div>
               <div style="display:flex;justify-content:space-between;align-items:baseline;margin:0 2px 6px;">
-                <span style="font-weight:800;font-size:13px;">${esc(divName)}</span>
+                <span style="font-weight:800;font-size:13px;">${esc(formatDiv(divName))}</span>
                 <span class="sub mono">${ranked.length} finished</span>
               </div>
               <div class="board-card">${renderBoardRows(ranked, false)}</div>
