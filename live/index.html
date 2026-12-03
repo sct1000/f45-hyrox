@@ -251,6 +251,24 @@
       transition: border-color 0.15s;
     }
     .card:hover { border-color: rgba(59, 130, 246, 0.55); }
+    .card.is-live {
+      background: linear-gradient(180deg, rgba(34, 197, 94, 0.09), var(--card) 72%);
+      border-color: rgba(34, 197, 94, 0.65);
+      animation: liveCardPulse 2.4s ease-in-out infinite;
+    }
+    @keyframes liveCardPulse {
+      0%, 100% {
+        border-color: rgba(34, 197, 94, 0.45);
+        box-shadow: 0 0 0 1px rgba(34, 197, 94, 0.15), 0 0 10px rgba(34, 197, 94, 0.08);
+      }
+      50% {
+        border-color: rgba(34, 197, 94, 0.9);
+        box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.28), 0 0 20px rgba(34, 197, 94, 0.24);
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .card.is-live { animation: none; }
+    }
     .card-top {
       display: flex;
       align-items: flex-start;
@@ -638,7 +656,7 @@
             : (fmtSec(liveElapsedSec(a)) || a.overallTime || '—');
 
           return `
-            <div class="card" data-key="${esc(key)}">
+            <div class="card${a.status === 'LIVE' ? ' is-live' : ''}" data-key="${esc(key)}">
               <div class="card-top">
                 <div style="min-width:0">
                   <div class="badge-row">
