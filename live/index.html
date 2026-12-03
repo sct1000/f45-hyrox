@@ -484,6 +484,28 @@
       background: linear-gradient(90deg, var(--primary), var(--success));
       transition: width 0.35s ease;
     }
+    .toast-stack {
+      position: fixed;
+      top: max(12px, env(safe-area-inset-top));
+      right: 12px;
+      left: 12px;
+      max-width: 380px;
+      margin-left: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 9998;
+      pointer-events: none;
+    }
+    .toast {
+      background: #162033;
+      border: 1px solid rgba(59, 130, 246, 0.55);
+      border-radius: 10px;
+      padding: 10px 12px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+      font-size: 12px;
+      pointer-events: auto;
+    }
   </style>
 </head>
 <body>
@@ -499,10 +521,12 @@
       </div>
       <div class="actions">
         <a href="../leaderboard/" class="btn">🏆 Leaderboard</a>
+        <button id="notifyToggle" class="btn">🔔 Alerts: Off</button>
         <button id="autoToggle" class="btn">Auto: <span id="countdown" class="mono">60s</span></button>
         <button id="refreshBtn" class="btn btn-primary">↻ Refresh</button>
       </div>
     </div>
+    <div id="toastStack" class="toast-stack"></div>
 
     <div class="kpi-grid" id="kpiGrid">
       <button type="button" class="kpi" data-kpi-status="LIVE"><div class="kpi-label">🔥 Racing Now</div><div class="kpi-val" style="color:var(--success)" id="kpiLive">—</div></button>
@@ -920,6 +944,58 @@
       }
     }
 
+    function showToast(title, body) {
+      const stack = document.getElementById('toastStack');
+      if (!stack) return;
+      const el = document.createElement('div');
+      el.className = 'toast';
+      el.innerHTML = `<div style="font-weight:700;">${esc(title)}</div>${body ? `<div class="sub" style="margin-top:2px;">${esc(body)}</div>` : ''}`;
+      stack.appendChild(el);
+      setTimeout(() => { el.remove(); }, 6000);
+    }
+
+    function notifyEvent(title, body) {
+      if (!state.alertsEnabled) return;
+      showToast(title, body);
+      if ('Notification' in window && Notification.permission === 'granted') {
+        try {
+          new Notification(title, { body: body || '', icon: 'icon-512.png', tag: title });
+        } catch (e) {}
+      }
+    }
+
+    function updateNotifyBtn() {
+      const btn = document.getElementById('notifyToggle');
+      if (!btn) return;
+      btn.textContent = state.alertsEnabled ? '🔔 Alerts: On' : '🔔 Alerts: Off';
+      btn.style.borderColor = state.alertsEnabled ? 'var(--success)' : '';
+    }
+
+    async function toggleAlerts() {
+      if (state.alertsEnabled) {
+        state.alertsEnabled = false;
+        try { localStorage.setItem('hyrox_live_alerts', '0'); } catch (e) {}
+        updateNotifyBtn();
+        return;
+      }
+      if ('Notification' in window && Notification.permission === 'default') {
+        try { await Notification.requestPermission(); } catch (e) {}
+      }
+      state.alertsEnabled = true;
+      try { localStorage.setItem('hyrox_live_alerts', '1'); } catch (e) {}
+      updateNotifyBtn();
+      if ('Notification' in window && Notification.permission === 'granted') {
+        notifyEvent('🔔 Live alerts enabled', "We'll notify you when F45 Morgan Hill athletes start or finish.");
+      } else {
+        showToast('🔔 In-page alerts enabled', 'Browser notifications are blocked or unavailable; showing on-screen alerts instead.');
+      }
+    }
+
+    state.alertsEnabled = (() => {
+      try { return localStorage.getItem('hyrox_live_alerts') === '1'; } catch (e) { return false; }
+    })();
+    updateNotifyBtn();
+
     async function fetchLive(forceRefresh) {
       if (state.loading) return;
       state.loading = true;
@@ -952,9 +1028,15 @@
         nextAthletes.forEach(a => {
           const key = String(a.rowNumber || a.name);
           const prev = state.prevStatusByKey[key];
-          if (hadPrev && a.status === 'FINISHED' && prev && prev !== 'FINISHED') {
-            state.justFinishedUntil[key] = nowMs + 7000;
-            newlyFinished = true;
+          if (hadPrev && prev) {
+            if (prev === 'UPCOMING' && a.status === 'LIVE') {
+              notifyEvent(`🔥 ${a.name} started!`, [a.division, shortSegName(a.currentStation)].filter(Boolean).join(' · '));
+            } else if (prev !== 'FINISHED' && a.status === 'FINISHED') {
+              state.justFinishedUntil[key] = nowMs + 7000;
+              newlyFinished = true;
+              const finMeta = [a.overallTime || fmtSec(a.elapsedSec), a.rankAG ? `AG #${a.rankAG}` : ''].filter(Boolean).join(' · ');
+              notifyEvent(`🏁 ${a.name} finished!`, finMeta);
+            }
           }
           state.prevStatusByKey[key] = a.status;
         });
@@ -1017,6 +1099,8 @@
       state.search = e.target.value;
       render();
     });
+
+    document.getElementById('notifyToggle').addEventListener('click', toggleAlerts);
 
     document.getElementById('autoToggle').addEventListener('click', () => {
       state.autoRefresh = !state.autoRefresh;
