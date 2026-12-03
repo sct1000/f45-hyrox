@@ -6008,13 +6008,14 @@ function parseMikaTimingDetailHtml(html, entry) {
   let completedSumSec = 0;
   let runSumSec = 0;
   let runCount = 0;
-  let nextSegment = '';
+  let lastCompletedIdx = -1;
 
   for (let i = 0; i < HYROX_STANDARD_SEGMENTS.length; i++) {
     const segLabel = HYROX_STANDARD_SEGMENTS[i];
     const matched = splitMap[segLabel.toLowerCase()] || null;
     if (matched && parseDurationSeconds_(matched.time) > 0) {
       completedSegments++;
+      lastCompletedIdx = i;
       const sec = parseDurationSeconds_(matched.time);
       completedSumSec += sec;
       if (segLabel.indexOf('Running ') === 0) {
@@ -6028,16 +6029,16 @@ function parseMikaTimingDetailHtml(html, entry) {
       if (prevOutSec > 0 && nextInSec > prevOutSec) {
         const infSec = nextInSec - prevOutSec;
         completedSegments++;
+        lastCompletedIdx = i;
         runSumSec += infSec;
         runCount++;
         completedSplits.push({ name: segLabel, time: formatDurationSeconds_(infSec), place: '', est: true });
-      } else if (!nextSegment) {
-        nextSegment = segLabel;
       }
-    } else {
-      if (!nextSegment) nextSegment = segLabel;
     }
   }
+  const nextSegment = (lastCompletedIdx + 1 < HYROX_STANDARD_SEGMENTS.length)
+    ? HYROX_STANDARD_SEGMENTS[lastCompletedIdx + 1]
+    : '';
 
   let status = 'UPCOMING';
   if (isDq) {
@@ -6189,8 +6190,8 @@ function getLiveTrackingState(payload) {
   const raceCfg = getRaceConfig(p.eventId);
 
   const cache = CacheService.getScriptCache();
-  const cacheKey = 'live_tracking_v8_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
-  const staticCacheKey = 'live_tracking_static_v8_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
+  const cacheKey = 'live_tracking_v9_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
+  const staticCacheKey = 'live_tracking_static_v9_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
   const throttleKey = cacheKey + '_throttle';
 
   if (!forceRefresh || cache.get(throttleKey)) {

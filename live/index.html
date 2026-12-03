@@ -816,8 +816,13 @@
               </div>
               ${a.completedSegments > 0 ? `
                 <div class="splits-grid">
-                  ${expandSplits(a).map((sp, idx) => {
-                    const isCur = a.status === 'LIVE' && idx === a.completedSegments;
+                  ${(() => {
+                    const expanded = expandSplits(a);
+                    const curName = String(a.currentStation || '').replace(/\s+(In|Out)$/i, '').replace(/^Roxzone\s*→\s*/i, '').trim().toLowerCase();
+                    const matchedCurIdx = expanded.findIndex(x => x.name.toLowerCase() === curName && !x.time);
+                    const activeIdx = matchedCurIdx !== -1 ? matchedCurIdx : a.completedSegments;
+                    return expanded.map((sp, idx) => {
+                    const isCur = a.status === 'LIVE' && idx === activeIdx;
                     const segPen = penInfo && penInfo.bySegment[sp.name.toLowerCase()];
                     const rightMeta = segPen
                       ? ` <span style="color:var(--warning);font-weight:400">(incl. ${esc(segPen)})</span>`
@@ -830,7 +835,8 @@
                           : `<span class="mono" style="font-weight:${sp.time ? '700' : '400'};color:${sp.est ? 'var(--warning)' : (sp.time ? 'var(--text)' : 'var(--muted)')}">${sp.time ? `${sp.est ? '~' : ''}${esc(sp.time)}${rightMeta}` : '—'}</span>`}
                       </div>
                     `;
-                  }).join('')}
+                  }).join('');
+                  })()}
                 </div>
               ` : `<div class="sub">No splits recorded yet. Splits will appear automatically once they cross the start mat.</div>`}
             </div>
