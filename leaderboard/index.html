@@ -264,18 +264,6 @@
 
     <div class="controls">
       <div class="controls-row">
-        <div class="pill-row" id="dayFilters">
-          <button data-day="ALL" class="pill-btn active">All Days</button>
-          <button data-day="Thursday" class="pill-btn">Thu</button>
-          <button data-day="Friday" class="pill-btn">Fri</button>
-          <button data-day="Saturday" class="pill-btn">Sat</button>
-          <button data-day="Sunday" class="pill-btn">Sun</button>
-        </div>
-        <select id="divisionFilter" class="select-input" aria-label="Filter by division">
-          <option value="ALL">All Divisions</option>
-        </select>
-      </div>
-      <div class="controls-row">
         <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:220px;">
           <label for="metricSelect" class="sub" style="white-space:nowrap;">Rank by:</label>
           <select id="metricSelect" class="select-input" style="flex:1;">
@@ -319,7 +307,7 @@
       <span id="boardHeading">🏆 Overall Finish Time</span>
       <span class="sub" id="boardCount"></span>
     </div>
-    <div id="leaderboardList" class="board-card"></div>
+    <div id="leaderboardList" style="display:flex;flex-direction:column;gap:14px;"></div>
 
     <div class="section-title">
       <span>🥇 Team Leaders by Station &amp; Run</span>
@@ -414,71 +402,101 @@
       };
     }
 
-    function filteredPool() {
-      return state.athletes.filter(a => {
-        if (state.day !== 'ALL' && String(a.day || '').toLowerCase() !== state.day.toLowerCase()) return false;
-        if (state.division !== 'ALL' && String(a.division || '') !== state.division) return false;
-        return a.status === 'FINISHED' || a.status === 'LIVE';
+    const DIVISION_ORDER = [
+      'Mens Open',
+      'Womens Open',
+      'Mens Pro',
+      'Womens Pro',
+      'Mens Doubles Open',
+      'Womens Doubles Open',
+      'Mixed Doubles Open',
+      'Mens Relay',
+      'Womens Relay',
+      'Mixed Relay'
+    ];
+
+    function activePool() {
+      return state.athletes.filter(a => a.status === 'FINISHED' || a.status === 'LIVE');
+    }
+
+    function getOrderedDivisions() {
+      const present = Array.from(new Set(state.athletes.map(a => a.division).filter(Boolean)));
+      return present.sort((a, b) => {
+        const ia = DIVISION_ORDER.indexOf(a);
+        const ib = DIVISION_ORDER.indexOf(b);
+        if (ia !== -1 && ib !== -1) return ia - ib;
+        if (ia !== -1) return -1;
+        if (ib !== -1) return 1;
+        return a.localeCompare(b);
       });
     }
 
-    function populateDivisions() {
-      const sel = document.getElementById('divisionFilter');
-      const cur = state.division;
-      const divs = Array.from(new Set(state.athletes.map(a => a.division).filter(Boolean))).sort();
-      sel.innerHTML = `<option value="ALL">All Divisions</option>` + divs.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
-      sel.value = divs.includes(cur) ? cur : 'ALL';
-      state.division = sel.value;
-    }
-
     function render() {
-      const pool = filteredPool();
+      const pool = activePool();
       const sel = document.getElementById('metricSelect');
       const optText = sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].textContent : state.metric;
       document.getElementById('boardHeading').textContent = optText;
 
-      const ranked = [];
-      for (const a of pool) {
-        const m = getMetricForAthlete(a, state.metric, state.includeEst);
-        if (m) ranked.push({ athlete: a, metric: m });
-      }
-      ranked.sort((x, y) => x.metric.sec - y.metric.sec);
-
-      document.getElementById('boardCount').textContent = `${ranked.length} ranked`;
+      const divisions = getOrderedDivisions();
+      let totalRanked = 0;
       const listEl = document.getElementById('leaderboardList');
 
       if (!state.athletes.length && state.loading) {
-        listEl.innerHTML = `<div class="board-row"><span class="sub">Loading F45 Morgan Hill team results...</span></div>`;
-      } else if (!ranked.length) {
-        listEl.innerHTML = `<div class="board-row"><span class="sub">No recorded times for this filter yet.</span></div>`;
+        listEl.innerHTML = `<div class="board-card"><div class="board-row"><span class="sub">Loading F45 Morgan Hill team results...</span></div></div>`;
+      } else if (!divisions.length) {
+        listEl.innerHTML = `<div class="board-card"><div class="board-row"><span class="sub">No divisions found.</span></div></div>`;
       } else {
-        const leaderSec = ranked[0].metric.sec;
-        listEl.innerHTML = ranked.map((item, idx) => {
-          const rank = idx + 1;
-          const a = item.athlete;
-          const m = item.metric;
-          const diffSec = m.sec - leaderSec;
-          const diffStr = rank === 1 ? 'Leader' : `+${fmtSec(diffSec)}`;
-          const rankClass = rank <= 3 ? `rank-${rank}` : '';
-          const rowClass = rank <= 3 ? `top-${rank}` : '';
-          const medal = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : rank;
-          return `
-            <div class="board-row ${rowClass}">
-              <div class="row-left">
-                <span class="rank-badge ${rankClass}">${medal}</span>
-                <div style="min-width:0">
-                  <div class="row-name">${a.status === 'LIVE' ? '<span class="live-dot" title="On Course"></span>' : ''}${esc(a.name)}</div>
-                  <div class="sub">${esc(String(a.day || '').slice(0, 3))} · ${esc(a.division)}${m.sub ? ` · ${esc(m.sub)}` : ''}</div>
+        listEl.innerHTML = divisions.map(divName => {
+          const divPool = pool.filter(a => a.division === divName);
+          const ranked = [];
+          for (const a of divPool) {
+            const m = getMetricForAthlete(a, state.metric, state.includeEst);
+            if (m) ranked.push({ athlete: a, metric: m });
+          }
+          ranked.sort((x, y) => x.metric.sec - y.metric.sec);
+          totalRanked += ranked.length;
+
+          const rowsHtml = ranked.length ? (() => {
+            const leaderSec = ranked[0].metric.sec;
+            return ranked.map((item, idx) => {
+              const rank = idx + 1;
+              const a = item.athlete;
+              const m = item.metric;
+              const diffSec = m.sec - leaderSec;
+              const diffStr = rank === 1 ? 'Leader' : `+${fmtSec(diffSec)}`;
+              const rankClass = rank <= 3 ? `rank-${rank}` : '';
+              const rowClass = rank <= 3 ? `top-${rank}` : '';
+              const medal = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : rank;
+              return `
+                <div class="board-row ${rowClass}">
+                  <div class="row-left">
+                    <span class="rank-badge ${rankClass}">${medal}</span>
+                    <div style="min-width:0">
+                      <div class="row-name">${a.status === 'LIVE' ? '<span class="live-dot" title="On Course"></span>' : ''}${esc(a.name)}</div>
+                      ${m.sub ? `<div class="sub">${esc(m.sub)}</div>` : ''}
+                    </div>
+                  </div>
+                  <div class="row-right">
+                    <div class="row-time mono" style="color:${m.est ? 'var(--warning)' : 'var(--text)'}">${m.est ? '~' : ''}${esc(m.label)}</div>
+                    <div class="sub mono">${esc(diffStr)}</div>
+                  </div>
                 </div>
+              `;
+            }).join('');
+          })() : `<div class="board-row"><span class="sub">No recorded times yet</span></div>`;
+
+          return `
+            <div>
+              <div style="display:flex;justify-content:space-between;align-items:baseline;margin:0 2px 6px;">
+                <span style="font-weight:800;font-size:13px;">${esc(divName)}</span>
+                <span class="sub mono">${ranked.length} ranked</span>
               </div>
-              <div class="row-right">
-                <div class="row-time mono" style="color:${m.est ? 'var(--warning)' : 'var(--text)'}">${m.est ? '~' : ''}${esc(m.label)}</div>
-                <div class="sub mono">${esc(diffStr)}</div>
-              </div>
+              <div class="board-card">${rowsHtml}</div>
             </div>
           `;
         }).join('');
       }
+      document.getElementById('boardCount').textContent = `${totalRanked} total`;
 
       const leaderMetrics = ['OVERALL', 'RUN_TOTAL', 'WORKOUT_TOTAL', 'ROXZONE', ...STATIONS, ...RUNS];
       const leadersEl = document.getElementById('leadersGrid');
@@ -550,7 +568,6 @@
         if (!data.ok) throw new Error(data.error || 'Failed to load leaderboard');
         const s = data.state || {};
         state.athletes = s.athletes || [];
-        populateDivisions();
         document.getElementById('eventSubtitle').textContent = s.eventName || 'HYROX Anaheim 2026';
         const ts = s.updatedAt ? new Date(s.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
         document.getElementById('statusLine').textContent = `Updated ${ts}${s.fromCache ? ' (cached)' : ''} · Ranks include finished & live splits`;
@@ -564,19 +581,6 @@
         render();
       }
     }
-
-    document.querySelectorAll('#dayFilters .pill-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        state.day = btn.getAttribute('data-day');
-        document.querySelectorAll('#dayFilters .pill-btn').forEach(b => b.classList.toggle('active', b === btn));
-        render();
-      });
-    });
-
-    document.getElementById('divisionFilter').addEventListener('change', e => {
-      state.division = e.target.value;
-      render();
-    });
 
     document.getElementById('metricSelect').addEventListener('change', e => {
       state.metric = e.target.value;
