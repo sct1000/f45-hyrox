@@ -6085,6 +6085,13 @@ function parseMikaTimingDetailHtml(html, entry) {
     }
   }
 
+  if (startedAtMs > 0 && elapsedSec > 0) {
+    const nowMs = Date.now();
+    if (startedAtMs + elapsedSec * 1000 > nowMs) {
+      startedAtMs = nowMs - elapsedSec * 1000;
+    }
+  }
+
   const avgRunPace = runCount > 0 ? formatDurationSeconds_(Math.round(runSumSec / runCount)) + ' /km' : '';
   const checkpointAtMs = (startedAtMs > 0 && refCp)
     ? (startedAtMs + parseDurationSeconds_(refCp.elapsed) * 1000)
@@ -6103,7 +6110,14 @@ function parseMikaTimingDetailHtml(html, entry) {
   } else if (status === 'FINISHED') {
     currentStation = 'Finished';
   } else if (status === 'LIVE') {
-    currentStation = refCp ? refCp.name : (nextSegment || 'On Course');
+    const cpRaw = refCp ? String(refCp.name || '').trim() : '';
+    if (/^rox out$/i.test(cpRaw) && nextSegment) {
+      currentStation = nextSegment;
+    } else if (/^rox in$/i.test(cpRaw) && nextSegment) {
+      currentStation = 'Roxzone → ' + nextSegment;
+    } else {
+      currentStation = cpRaw || nextSegment || 'On Course';
+    }
   } else {
     currentStation = (entry.day ? entry.day + ' ' : '') + (entry.startWave || officialWave || 'Scheduled');
   }
@@ -6175,8 +6189,8 @@ function getLiveTrackingState(payload) {
   const raceCfg = getRaceConfig(p.eventId);
 
   const cache = CacheService.getScriptCache();
-  const cacheKey = 'live_tracking_v7_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
-  const staticCacheKey = 'live_tracking_static_v7_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
+  const cacheKey = 'live_tracking_v8_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
+  const staticCacheKey = 'live_tracking_static_v8_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
   const throttleKey = cacheKey + '_throttle';
 
   if (!forceRefresh || cache.get(throttleKey)) {

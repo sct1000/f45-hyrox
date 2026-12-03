@@ -573,6 +573,10 @@
       return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
     }
 
+    function fmtSegSec(sec) {
+      return (!sec || sec <= 0) ? '00:00' : fmtSec(sec);
+    }
+
     function shortDay(d) {
       const s = String(d || '');
       return s.slice(0, 3) || s;
@@ -794,7 +798,7 @@
                       <div class="split-row ${isCur ? 'current' : ''}">
                         <span style="color:${sp.time ? 'var(--text)' : isCur ? 'var(--success)' : 'var(--muted)'}">${idx + 1}. ${esc(sp.name)}${isCur ? ' • Now' : ''}</span>
                         ${isCur && a.checkpointAtMs > 0
-                          ? `<span class="mono" style="font-weight:700;color:var(--success)" data-seg-drawer-key="${esc(key)}">${esc(fmtSec(liveSegmentSec(a)) || '00:00')}</span>`
+                          ? `<span class="mono" style="font-weight:700;color:var(--success)" data-seg-drawer-key="${esc(key)}">${esc(fmtSegSec(liveSegmentSec(a)))}</span>`
                           : `<span class="mono" style="font-weight:${sp.time ? '700' : '400'};color:${sp.est ? 'var(--warning)' : (sp.time ? 'var(--text)' : 'var(--muted)')}">${sp.time ? `${sp.est ? '~' : ''}${esc(sp.time)}${rightMeta}` : '—'}</span>`}
                       </div>
                     `;
@@ -843,7 +847,7 @@
 
               <div class="progress-wrap">
                 <div class="progress-head">
-                  <span style="color:${a.status === 'LIVE' ? 'var(--success)' : 'var(--muted)'};font-weight:600">${esc((a.currentStation || 'Scheduled').replace(/\s+In$/i, ''))}${a.status === 'LIVE' && a.checkpointAtMs > 0 ? ` · <span class="mono" data-seg-key="${esc(key)}">${esc(fmtSec(liveSegmentSec(a)) || '00:00')}</span>` : ''}</span>
+                  <span style="color:${a.status === 'LIVE' ? 'var(--success)' : 'var(--muted)'};font-weight:600">${esc((a.currentStation || 'Scheduled').replace(/\s+In$/i, ''))}${a.status === 'LIVE' && a.checkpointAtMs > 0 ? ` · <span class="mono" data-seg-key="${esc(key)}">${esc(fmtSegSec(liveSegmentSec(a)))}</span>` : ''}</span>
                   <span class="mono sub">${a.completedSegments || 0} / 16</span>
                 </div>
                 <div class="bar-bg"><div class="bar-fill" style="width:${pct}%;background:${barColor}"></div></div>
@@ -1030,7 +1034,7 @@
           const el = document.querySelector(`[data-elapsed-key="${CSS.escape(key)}"]`);
           if (el) el.textContent = fmtSec(liveElapsedSec(a));
           if (a.checkpointAtMs > 0) {
-            const segStr = fmtSec(liveSegmentSec(a)) || '00:00';
+            const segStr = fmtSegSec(liveSegmentSec(a));
             const segEl = document.querySelector(`[data-seg-key="${CSS.escape(key)}"]`);
             if (segEl) segEl.textContent = segStr;
             const segDrawerEl = document.querySelector(`[data-seg-drawer-key="${CSS.escape(key)}"]`);
