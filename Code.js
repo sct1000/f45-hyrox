@@ -5994,6 +5994,15 @@ function parseMikaTimingDetailHtml(html, entry) {
     splitMap[splits[i].name.toLowerCase()] = splits[i];
   }
 
+  const cpMap = {};
+  for (let i = 0; i < checkpoints.length; i++) {
+    const ck = String(checkpoints[i].name || '').toLowerCase();
+    const cs = parseDurationSeconds_(checkpoints[i].elapsed);
+    if (ck && cs > 0 && !cpMap[ck]) {
+      cpMap[ck] = cs;
+    }
+  }
+
   const completedSplits = [];
   let completedSegments = 0;
   let completedSumSec = 0;
@@ -6013,6 +6022,18 @@ function parseMikaTimingDetailHtml(html, entry) {
         runCount++;
       }
       completedSplits.push({ name: segLabel, time: matched.time, place: matched.place });
+    } else if (segLabel.indexOf('Running ') === 0 && i >= 2 && i + 1 < HYROX_STANDARD_SEGMENTS.length) {
+      const prevOutSec = cpMap[HYROX_STANDARD_SEGMENTS[i - 1].toLowerCase() + ' out'] || 0;
+      const nextInSec = cpMap[HYROX_STANDARD_SEGMENTS[i + 1].toLowerCase() + ' in'] || 0;
+      if (prevOutSec > 0 && nextInSec > prevOutSec) {
+        const infSec = nextInSec - prevOutSec;
+        completedSegments++;
+        runSumSec += infSec;
+        runCount++;
+        completedSplits.push({ name: segLabel, time: formatDurationSeconds_(infSec), place: '', est: true });
+      } else if (!nextSegment) {
+        nextSegment = segLabel;
+      }
     } else {
       if (!nextSegment) nextSegment = segLabel;
     }
@@ -6154,8 +6175,8 @@ function getLiveTrackingState(payload) {
   const raceCfg = getRaceConfig(p.eventId);
 
   const cache = CacheService.getScriptCache();
-  const cacheKey = 'live_tracking_v6_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
-  const staticCacheKey = 'live_tracking_static_v6_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
+  const cacheKey = 'live_tracking_v7_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
+  const staticCacheKey = 'live_tracking_static_v7_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
   const throttleKey = cacheKey + '_throttle';
 
   if (!forceRefresh || cache.get(throttleKey)) {

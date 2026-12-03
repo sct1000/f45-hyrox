@@ -756,7 +756,7 @@
                         <span style="color:${sp.time ? 'var(--text)' : isCur ? 'var(--success)' : 'var(--muted)'}">${idx + 1}. ${esc(sp.name)}${isCur ? ' • Now' : ''}</span>
                         ${isCur && a.checkpointAtMs > 0
                           ? `<span class="mono" style="font-weight:700;color:var(--success)" data-seg-drawer-key="${esc(key)}">${esc(fmtSec(liveSegmentSec(a)) || '00:00')}</span>`
-                          : `<span class="mono" style="font-weight:${sp.time ? '700' : '400'};color:${sp.time ? 'var(--text)' : 'var(--muted)'}">${sp.time ? `${esc(sp.time)}${sp.place ? ` <span style="color:var(--muted);font-weight:400">(#${esc(sp.place)})</span>` : ''}` : '—'}</span>`}
+                          : `<span class="mono" style="font-weight:${sp.time ? '700' : '400'};color:${sp.est ? 'var(--warning)' : (sp.time ? 'var(--text)' : 'var(--muted)')}">${sp.time ? `${sp.est ? '~' : ''}${esc(sp.time)}${sp.est ? ' <span style="color:var(--muted);font-weight:400">(est)</span>' : (sp.place ? ` <span style="color:var(--muted);font-weight:400">(#${esc(sp.place)})</span>` : '')}` : '—'}</span>`}
                       </div>
                     `;
                   }).join('')}
