@@ -262,58 +262,49 @@
       </div>
     </div>
 
-    <div class="controls">
+    <div class="sub" id="statusLine" style="margin-top:12px;">Loading team results...</div>
+    <div id="errorBox" class="error-banner" style="display:none"></div>
+
+    <div class="section-title">
+      <span>🏆 Overall Finish Time by Division</span>
+      <span class="sub" id="boardCount"></span>
+    </div>
+    <div id="leaderboardList" style="display:flex;flex-direction:column;gap:14px;"></div>
+
+    <div class="section-title" style="margin-top:26px;">
+      <span>🏃 All Runs Combined (8 km)</span>
+      <span class="sub" id="runsBoardCount"></span>
+    </div>
+    <div class="controls" style="margin-top:0;margin-bottom:10px;">
       <div class="controls-row">
-        <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:220px;">
-          <label for="metricSelect" class="sub" style="white-space:nowrap;">Rank by:</label>
-          <select id="metricSelect" class="select-input" style="flex:1;">
-            <option value="OVERALL">🏆 Overall Finish Time</option>
-            <option value="RUN_TOTAL">🏃 Run Total (8 km)</option>
-            <option value="WORKOUT_TOTAL">🏋️ Workout Total (8 Stations)</option>
-            <option value="ROXZONE">🔄 Roxzone Time</option>
-            <optgroup label="Workout Stations">
-              <option value="1000m SkiErg">1000m SkiErg</option>
-              <option value="50m Sled Push">50m Sled Push</option>
-              <option value="50m Sled Pull">50m Sled Pull</option>
-              <option value="80m Burpee Broad Jump">80m Burpee Broad Jump</option>
-              <option value="1000m Row">1000m Row</option>
-              <option value="200m Farmers Carry">200m Farmers Carry</option>
-              <option value="100m Sandbag Lunges">100m Sandbag Lunges</option>
-              <option value="Wall Balls">Wall Balls</option>
-            </optgroup>
-            <optgroup label="1 km Runs">
-              <option value="Running 1">Running 1</option>
-              <option value="Running 2">Running 2</option>
-              <option value="Running 3">Running 3</option>
-              <option value="Running 4">Running 4</option>
-              <option value="Running 5">Running 5</option>
-              <option value="Running 6">Running 6</option>
-              <option value="Running 7">Running 7</option>
-              <option value="Running 8">Running 8</option>
-            </optgroup>
-          </select>
-        </div>
+        <select id="runsDivisionFilter" class="select-input" aria-label="Filter combined runs by division">
+          <option value="ALL">All Divisions</option>
+        </select>
         <label class="sub" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
           <input type="checkbox" id="includeEstToggle" checked />
           Include est. runs
         </label>
       </div>
     </div>
+    <div id="runsCombinedBoard" class="board-card"></div>
 
-    <div class="sub" id="statusLine" style="margin-top:10px;">Loading team results...</div>
-    <div id="errorBox" class="error-banner" style="display:none"></div>
-
-    <div class="section-title">
-      <span id="boardHeading">🏆 Overall Finish Time</span>
-      <span class="sub" id="boardCount"></span>
+    <div class="section-title" style="margin-top:26px;">
+      <span>🏋️ Leaderboards by Station &amp; Run</span>
+      <span class="sub" id="stationBoardCount"></span>
     </div>
-    <div id="leaderboardList" style="display:flex;flex-direction:column;gap:14px;"></div>
-
-    <div class="section-title">
-      <span>🥇 Team Leaders by Station &amp; Run</span>
-      <span class="sub">Tap any tile to view full ranking</span>
+    <div class="controls" style="margin-top:0;margin-bottom:14px;">
+      <div class="controls-row">
+        <div class="pill-row" id="stationGroupPills">
+          <button data-group="STATIONS" class="pill-btn active">Stations &amp; Totals</button>
+          <button data-group="RUNS" class="pill-btn">1 km Runs</button>
+          <button data-group="ALL" class="pill-btn">All</button>
+        </div>
+        <select id="stationDivisionFilter" class="select-input" aria-label="Filter station leaderboards by division">
+          <option value="ALL">All Divisions</option>
+        </select>
+      </div>
     </div>
-    <div id="leadersGrid" class="leaders-grid"></div>
+    <div id="stationBoardsList" style="display:flex;flex-direction:column;gap:14px;"></div>
   </div>
 
   <script>
@@ -329,9 +320,9 @@
 
     const state = {
       athletes: [],
-      day: 'ALL',
-      division: 'ALL',
-      metric: 'OVERALL',
+      runsDivision: 'ALL',
+      stationDivision: 'ALL',
+      stationGroup: 'STATIONS',
       includeEst: true,
       loading: false
     };
@@ -431,16 +422,56 @@
       });
     }
 
+    function renderBoardRows(ranked, showDivision) {
+      if (!ranked.length) {
+        return `<div class="board-row"><span class="sub">No recorded times yet</span></div>`;
+      }
+      const leaderSec = ranked[0].metric.sec;
+      return ranked.map((item, idx) => {
+        const rank = idx + 1;
+        const a = item.athlete;
+        const m = item.metric;
+        const diffSec = m.sec - leaderSec;
+        const diffStr = rank === 1 ? 'Leader' : `+${fmtSec(diffSec)}`;
+        const rankClass = rank <= 3 ? `rank-${rank}` : '';
+        const rowClass = rank <= 3 ? `top-${rank}` : '';
+        const medal = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : rank;
+        const subText = [showDivision ? a.division : '', m.sub].filter(Boolean).join(' · ');
+        return `
+          <div class="board-row ${rowClass}">
+            <div class="row-left">
+              <span class="rank-badge ${rankClass}">${medal}</span>
+              <div style="min-width:0">
+                <div class="row-name">${a.status === 'LIVE' ? '<span class="live-dot" title="On Course"></span>' : ''}${esc(a.name)}</div>
+                ${subText ? `<div class="sub">${esc(subText)}</div>` : ''}
+              </div>
+            </div>
+            <div class="row-right">
+              <div class="row-time mono" style="color:${m.est ? 'var(--warning)' : 'var(--text)'}">${m.est ? '~' : ''}${esc(m.label)}</div>
+              <div class="sub mono">${esc(diffStr)}</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function populateDivisionSelect(selectId, currentVal, divisions) {
+      const sel = document.getElementById(selectId);
+      if (!sel) return currentVal;
+      sel.innerHTML = `<option value="ALL">All Divisions</option>` + divisions.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
+      sel.value = divisions.includes(currentVal) ? currentVal : 'ALL';
+      return sel.value;
+    }
+
     function render() {
       const pool = activePool();
-      const sel = document.getElementById('metricSelect');
-      const optText = sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].textContent : state.metric;
-      document.getElementById('boardHeading').textContent = optText;
-
       const divisions = getOrderedDivisions();
+      state.runsDivision = populateDivisionSelect('runsDivisionFilter', state.runsDivision, divisions);
+      state.stationDivision = populateDivisionSelect('stationDivisionFilter', state.stationDivision, divisions);
+
+      // 1) Overall Finish Time: One leaderboard per division
       let totalRanked = 0;
       const listEl = document.getElementById('leaderboardList');
-
       if (!state.athletes.length && state.loading) {
         listEl.innerHTML = `<div class="board-card"><div class="board-row"><span class="sub">Loading F45 Morgan Hill team results...</span></div></div>`;
       } else if (!divisions.length) {
@@ -450,100 +481,84 @@
           const divPool = pool.filter(a => a.division === divName);
           const ranked = [];
           for (const a of divPool) {
-            const m = getMetricForAthlete(a, state.metric, state.includeEst);
+            const m = getMetricForAthlete(a, 'OVERALL', state.includeEst);
             if (m) ranked.push({ athlete: a, metric: m });
           }
           ranked.sort((x, y) => x.metric.sec - y.metric.sec);
           totalRanked += ranked.length;
-
-          const rowsHtml = ranked.length ? (() => {
-            const leaderSec = ranked[0].metric.sec;
-            return ranked.map((item, idx) => {
-              const rank = idx + 1;
-              const a = item.athlete;
-              const m = item.metric;
-              const diffSec = m.sec - leaderSec;
-              const diffStr = rank === 1 ? 'Leader' : `+${fmtSec(diffSec)}`;
-              const rankClass = rank <= 3 ? `rank-${rank}` : '';
-              const rowClass = rank <= 3 ? `top-${rank}` : '';
-              const medal = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : rank;
-              return `
-                <div class="board-row ${rowClass}">
-                  <div class="row-left">
-                    <span class="rank-badge ${rankClass}">${medal}</span>
-                    <div style="min-width:0">
-                      <div class="row-name">${a.status === 'LIVE' ? '<span class="live-dot" title="On Course"></span>' : ''}${esc(a.name)}</div>
-                      ${m.sub ? `<div class="sub">${esc(m.sub)}</div>` : ''}
-                    </div>
-                  </div>
-                  <div class="row-right">
-                    <div class="row-time mono" style="color:${m.est ? 'var(--warning)' : 'var(--text)'}">${m.est ? '~' : ''}${esc(m.label)}</div>
-                    <div class="sub mono">${esc(diffStr)}</div>
-                  </div>
-                </div>
-              `;
-            }).join('');
-          })() : `<div class="board-row"><span class="sub">No recorded times yet</span></div>`;
-
           return `
             <div>
               <div style="display:flex;justify-content:space-between;align-items:baseline;margin:0 2px 6px;">
                 <span style="font-weight:800;font-size:13px;">${esc(divName)}</span>
-                <span class="sub mono">${ranked.length} ranked</span>
+                <span class="sub mono">${ranked.length} finished</span>
               </div>
-              <div class="board-card">${rowsHtml}</div>
+              <div class="board-card">${renderBoardRows(ranked, false)}</div>
             </div>
           `;
         }).join('');
       }
-      document.getElementById('boardCount').textContent = `${totalRanked} total`;
+      document.getElementById('boardCount').textContent = `${totalRanked} finished`;
 
-      const leaderMetrics = ['OVERALL', 'RUN_TOTAL', 'WORKOUT_TOTAL', 'ROXZONE', ...STATIONS, ...RUNS];
-      const leadersEl = document.getElementById('leadersGrid');
-      leadersEl.innerHTML = leaderMetrics.map(metricKey => {
-        let best = null;
-        let count = 0;
-        for (const a of pool) {
-          const m = getMetricForAthlete(a, metricKey, state.includeEst);
-          if (m) {
-            count++;
-            if (!best || m.sec < best.metric.sec) best = { athlete: a, metric: m };
+      // 2) All Runs Combined (8 km) with division filter
+      const runsPool = state.runsDivision === 'ALL'
+        ? pool
+        : pool.filter(a => a.division === state.runsDivision);
+      const runsRanked = [];
+      for (const a of runsPool) {
+        const m = getMetricForAthlete(a, 'RUN_TOTAL', state.includeEst);
+        if (m) runsRanked.push({ athlete: a, metric: m });
+      }
+      runsRanked.sort((x, y) => x.metric.sec - y.metric.sec);
+      document.getElementById('runsBoardCount').textContent = `${runsRanked.length} ranked`;
+      const runsEl = document.getElementById('runsCombinedBoard');
+      if (!state.athletes.length && state.loading) {
+        runsEl.innerHTML = `<div class="board-row"><span class="sub">Loading combined run times...</span></div>`;
+      } else {
+        runsEl.innerHTML = renderBoardRows(runsRanked, state.runsDivision === 'ALL');
+      }
+
+      // 3) Station & Run Leaderboards: One leaderboard per station/run with division filter
+      const stationPool = state.stationDivision === 'ALL'
+        ? pool
+        : pool.filter(a => a.division === state.stationDivision);
+
+      const stationKeys = state.stationGroup === 'RUNS'
+        ? RUNS
+        : (state.stationGroup === 'ALL'
+          ? ['WORKOUT_TOTAL', 'ROXZONE', ...STATIONS, ...RUNS]
+          : ['WORKOUT_TOTAL', 'ROXZONE', ...STATIONS]);
+
+      const labelMap = {
+        RUN_TOTAL: '🏃 Run Total (8 km)',
+        WORKOUT_TOTAL: '🏋️ Workout Total (8 Stations)',
+        ROXZONE: '🔄 Roxzone Time'
+      };
+      const stationEl = document.getElementById('stationBoardsList');
+      document.getElementById('stationBoardCount').textContent = `${stationKeys.length} boards`;
+
+      if (!state.athletes.length && state.loading) {
+        stationEl.innerHTML = `<div class="board-card"><div class="board-row"><span class="sub">Loading station &amp; run splits...</span></div></div>`;
+      } else {
+        const showDiv = state.stationDivision === 'ALL';
+        stationEl.innerHTML = stationKeys.map(metricKey => {
+          const ranked = [];
+          for (const a of stationPool) {
+            const m = getMetricForAthlete(a, metricKey, state.includeEst);
+            if (m) ranked.push({ athlete: a, metric: m });
           }
-        }
-        const labelMap = {
-          OVERALL: '🏆 Overall Time',
-          RUN_TOTAL: '🏃 Run Total',
-          WORKOUT_TOTAL: '🏋️ Workout Total',
-          ROXZONE: '🔄 Roxzone'
-        };
-        const title = labelMap[metricKey] || metricKey;
-        const activeCls = state.metric === metricKey ? 'active' : '';
-        return `
-          <div class="leader-tile ${activeCls}" data-metric="${esc(metricKey)}">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-              <span style="font-weight:700;font-size:12px;">${esc(title)}</span>
-              <span class="sub mono">${count}</span>
-            </div>
-            ${best ? `
-              <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:6px;">
-                <span style="font-weight:700;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">🥇 ${esc(best.athlete.name)}</span>
-                <span class="mono" style="font-weight:800;color:${best.metric.est ? 'var(--warning)' : 'var(--gold)'};flex-shrink:0;">${best.metric.est ? '~' : ''}${esc(best.metric.label)}</span>
+          ranked.sort((x, y) => x.metric.sec - y.metric.sec);
+          const title = labelMap[metricKey] || metricKey;
+          return `
+            <div>
+              <div style="display:flex;justify-content:space-between;align-items:baseline;margin:0 2px 6px;">
+                <span style="font-weight:800;font-size:13px;">${esc(title)}</span>
+                <span class="sub mono">${ranked.length} ranked</span>
               </div>
-              <div class="sub">${esc(best.athlete.division)}</div>
-            ` : `<div class="sub" style="margin-top:6px;">No times yet</div>`}
-          </div>
-        `;
-      }).join('');
-
-      document.querySelectorAll('.leader-tile[data-metric]').forEach(tile => {
-        tile.addEventListener('click', () => {
-          const m = tile.getAttribute('data-metric');
-          state.metric = m;
-          document.getElementById('metricSelect').value = m;
-          render();
-          document.getElementById('boardHeading').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        });
-      });
+              <div class="board-card">${renderBoardRows(ranked, showDiv)}</div>
+            </div>
+          `;
+        }).join('');
+      }
     }
 
     async function loadLeaderboard(forceRefresh) {
@@ -582,8 +597,21 @@
       }
     }
 
-    document.getElementById('metricSelect').addEventListener('change', e => {
-      state.metric = e.target.value;
+    document.querySelectorAll('#stationGroupPills .pill-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.stationGroup = btn.getAttribute('data-group');
+        document.querySelectorAll('#stationGroupPills .pill-btn').forEach(b => b.classList.toggle('active', b === btn));
+        render();
+      });
+    });
+
+    document.getElementById('runsDivisionFilter').addEventListener('change', e => {
+      state.runsDivision = e.target.value;
+      render();
+    });
+
+    document.getElementById('stationDivisionFilter').addEventListener('change', e => {
+      state.stationDivision = e.target.value;
       render();
     });
 
