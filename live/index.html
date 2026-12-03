@@ -698,6 +698,29 @@
       return HYROX_SEGMENTS.map(name => byName[name.toLowerCase()] || { name, time: '', place: '' });
     }
 
+    function parsePenaltyInfo(penaltyStr) {
+      const raw = String(penaltyStr || '').trim();
+      if (!raw) return null;
+      let totalSec = 0;
+      const bySegment = {};
+      const partRe = /([A-Za-z0-9 ]+?)\s*\((\d+)\s*s\)/gi;
+      let m;
+      while ((m = partRe.exec(raw)) !== null) {
+        const label = m[1].trim().toLowerCase().replace(/^run\s+(\d+)$/, 'running $1');
+        const sec = parseInt(m[2], 10);
+        if (sec > 0) {
+          totalSec += sec;
+          bySegment[label] = '+' + fmtSec(sec);
+        }
+      }
+      if (!totalSec) {
+        const durMatch = raw.match(/(\d{1,2}:\d{2}(?::\d{2})?)/);
+        if (durMatch) return { totalLabel: '+' + durMatch[1], bySegment };
+        return { totalLabel: 'penalty', bySegment };
+      }
+      return { totalLabel: '+' + fmtSec(totalSec), bySegment };
+    }
+
     function render() {
       const q = state.search.trim().toLowerCase();
       const filtered = state.athletes.filter(a => {
@@ -747,6 +770,7 @@
           const isOpen = !!state.expanded[key];
           const barColor = a.status === 'FINISHED' ? 'var(--primary)' : a.status === 'LIVE' ? 'var(--success)' : 'rgba(156,163,175,0.25)';
           const rankText = [a.rankAG ? `AG ${a.rankAG}` : '', a.rankGender ? `Overall ${a.rankGender}` : ''].filter(Boolean).join(' · ') || '—';
+          const penInfo = parsePenaltyInfo(a.penalty);
 
           const splitsHtml = isOpen ? `
             <div class="splits-drawer" onclick="event.stopPropagation()">
@@ -762,12 +786,16 @@
                 <div class="splits-grid">
                   ${expandSplits(a).map((sp, idx) => {
                     const isCur = a.status === 'LIVE' && idx === a.completedSegments;
+                    const segPen = penInfo && penInfo.bySegment[sp.name.toLowerCase()];
+                    const rightMeta = segPen
+                      ? ` <span style="color:var(--warning);font-weight:400">(incl. ${esc(segPen)})</span>`
+                      : (sp.est ? ' <span style="color:var(--muted);font-weight:400">(est)</span>' : (sp.place ? ` <span style="color:var(--muted);font-weight:400">(#${esc(sp.place)})</span>` : ''));
                     return `
                       <div class="split-row ${isCur ? 'current' : ''}">
                         <span style="color:${sp.time ? 'var(--text)' : isCur ? 'var(--success)' : 'var(--muted)'}">${idx + 1}. ${esc(sp.name)}${isCur ? ' • Now' : ''}</span>
                         ${isCur && a.checkpointAtMs > 0
                           ? `<span class="mono" style="font-weight:700;color:var(--success)" data-seg-drawer-key="${esc(key)}">${esc(fmtSec(liveSegmentSec(a)) || '00:00')}</span>`
-                          : `<span class="mono" style="font-weight:${sp.time ? '700' : '400'};color:${sp.est ? 'var(--warning)' : (sp.time ? 'var(--text)' : 'var(--muted)')}">${sp.time ? `${sp.est ? '~' : ''}${esc(sp.time)}${sp.est ? ' <span style="color:var(--muted);font-weight:400">(est)</span>' : (sp.place ? ` <span style="color:var(--muted);font-weight:400">(#${esc(sp.place)})</span>` : '')}` : '—'}</span>`}
+                          : `<span class="mono" style="font-weight:${sp.time ? '700' : '400'};color:${sp.est ? 'var(--warning)' : (sp.time ? 'var(--text)' : 'var(--muted)')}">${sp.time ? `${sp.est ? '~' : ''}${esc(sp.time)}${rightMeta}` : '—'}</span>`}
                       </div>
                     `;
                   }).join('')}
@@ -776,11 +804,12 @@
             </div>
           ` : '';
 
+          const penSuffix = penInfo ? ` (incl. ${esc(penInfo.totalLabel)})` : (a.bonus ? ' (incl. bonus)' : '');
           const liveLabel = a.status === 'DQ'
             ? 'Result'
             : (a.status === 'FINISHED'
-              ? 'Official Time'
-              : (a.status === 'LIVE' ? (a.startedAtMs > 0 ? 'Elapsed' : 'Last Split') : 'Start Wave'));
+              ? (penInfo ? `Official${penSuffix}` : (a.bonus ? `Official${penSuffix}` : 'Official Time'))
+              : (a.status === 'LIVE' ? `${a.startedAtMs > 0 ? 'Elapsed' : 'Last Split'}${penSuffix}` : 'Start Wave'));
           const liveDisplay = a.status === 'DQ'
             ? (a.overallTime || 'DQ')
             : (a.status === 'UPCOMING'
