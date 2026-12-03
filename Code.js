@@ -5983,6 +5983,11 @@ function parseMikaTimingDetailHtml(html, entry) {
   const rankGender = info['rank (m/w)'] || info['rank (team)'] || info['rank'] || '';
   const rankAG = info['rank (ag)'] || '';
   const officialWave = info['start wave'] || info['start time'] || '';
+  const bonus = info['*bonus'] || info['bonus'] || '';
+  const penalty = info['*penalty'] || info['penalty'] || '';
+  const disqualReason = info['disqual reason'] || info['dq reason'] || info['disqualification'] || '';
+  const raceInfo = info['info'] || '';
+  const isDq = Boolean(disqualReason) || /^(dsq|dq|disq)/i.test(overallTime);
 
   const splitMap = {};
   for (let i = 0; i < splits.length; i++) {
@@ -6014,7 +6019,9 @@ function parseMikaTimingDetailHtml(html, entry) {
   }
 
   let status = 'UPCOMING';
-  if (overallSec > 0) {
+  if (isDq) {
+    status = 'DQ';
+  } else if (overallSec > 0) {
     status = 'FINISHED';
   } else if (completedSegments > 0 || checkpoints.length > 0) {
     status = 'LIVE';
@@ -6058,7 +6065,9 @@ function parseMikaTimingDetailHtml(html, entry) {
   }
 
   let currentStation = '';
-  if (status === 'FINISHED') {
+  if (status === 'DQ') {
+    currentStation = disqualReason ? ('DQ: ' + disqualReason) : 'Disqualified';
+  } else if (status === 'FINISHED') {
     currentStation = 'Finished';
   } else if (status === 'LIVE') {
     currentStation = latestCp ? latestCp.name : (nextSegment || 'On Course');
@@ -6115,6 +6124,10 @@ function parseMikaTimingDetailHtml(html, entry) {
     workoutTotal: workoutTotal,
     rankGender: rankGender,
     rankAG: rankAG,
+    bonus: bonus,
+    penalty: penalty,
+    disqualReason: disqualReason,
+    raceInfo: raceInfo,
     splits: completedSplits
   };
 }
@@ -6129,8 +6142,8 @@ function getLiveTrackingState(payload) {
   const raceCfg = getRaceConfig(p.eventId);
 
   const cache = CacheService.getScriptCache();
-  const cacheKey = 'live_tracking_v3_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
-  const staticCacheKey = 'live_tracking_static_v3_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
+  const cacheKey = 'live_tracking_v4_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
+  const staticCacheKey = 'live_tracking_static_v4_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
   const throttleKey = cacheKey + '_throttle';
 
   if (!forceRefresh || cache.get(throttleKey)) {
@@ -6204,7 +6217,7 @@ function getLiveTrackingState(payload) {
       e.startMins > 0 && e.startMins < 9999 &&
       e.startMins > nowMins + 10
     );
-    if (cached && !cached.fetchError && (cached.status === 'FINISHED' || isFutureDay || isTodayNotStartedYet)) {
+    if (cached && !cached.fetchError && (cached.status === 'FINISHED' || cached.status === 'DQ' || isFutureDay || isTodayNotStartedYet)) {
       athletes.push(Object.assign({}, cached, {
         rowNumber: e.rowNumber,
         day: e.day || cached.day,
@@ -6250,7 +6263,7 @@ function getLiveTrackingState(payload) {
     }
   }
 
-  const statusOrder = { LIVE: 0, FINISHED: 1, UPCOMING: 2, PENDING: 3 };
+  const statusOrder = { LIVE: 0, FINISHED: 1, DQ: 2, UPCOMING: 3, PENDING: 4 };
   const compareChrono = function (a, b) {
     const oa = statusOrder[a.status] !== undefined ? statusOrder[a.status] : 9;
     const ob = statusOrder[b.status] !== undefined ? statusOrder[b.status] : 9;
