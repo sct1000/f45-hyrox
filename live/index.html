@@ -361,6 +361,49 @@
       color: #fecaca;
       font-size: 12px;
     }
+    .spinner {
+      width: 18px;
+      height: 18px;
+      border: 2.5px solid rgba(59, 130, 246, 0.25);
+      border-top-color: var(--primary);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      flex-shrink: 0;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loading-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px 16px;
+    }
+    .loading-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .loading-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .loading-bar-bg {
+      width: 100%;
+      height: 7px;
+      border-radius: 999px;
+      background: var(--bg);
+      overflow: hidden;
+    }
+    .loading-bar-fill {
+      height: 100%;
+      width: 8%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--primary), var(--success));
+      transition: width 0.35s ease;
+    }
   </style>
 </head>
 <body>
@@ -496,7 +539,22 @@
 
       const listEl = document.getElementById('athleteList');
       if (!state.athletes.length && state.loading) {
-        listEl.innerHTML = `<div class="card" style="text-align:center;color:var(--muted)">Fetching live start list &amp; split data from results.hyrox.com...</div>`;
+        listEl.innerHTML = `
+          <div class="loading-card">
+            <div class="loading-head">
+              <div class="loading-left">
+                <div class="spinner"></div>
+                <div>
+                  <div style="font-weight:700;font-size:13px" id="loadingStage">Connecting to F45 Morgan Hill race roster...</div>
+                  <div class="sub">Cold syncs pull 30+ live HYROX pages and usually take 10–30s</div>
+                </div>
+              </div>
+              <div class="mono sub" id="loadingElapsed" style="flex-shrink:0">0s</div>
+            </div>
+            <div class="loading-bar-bg"><div class="loading-bar-fill" id="loadingBarFill"></div></div>
+          </div>
+        `;
+        updateLoadingProgress();
         return;
       }
       if (!filtered.length) {
@@ -600,14 +658,38 @@
       }
     }
 
+    function updateLoadingProgress() {
+      if (!state.loading || !state.loadStartedAt) return;
+      const elapsedSec = Math.max(0, Math.floor((Date.now() - state.loadStartedAt) / 1000));
+      const pct = Math.min(94, Math.max(6, Math.round(94 * (1 - Math.exp(-elapsedSec / 10)))));
+      let stage = 'Connecting to F45 Morgan Hill race roster...';
+      if (elapsedSec >= 20) stage = 'Still syncing from results.hyrox.com — almost ready...';
+      else if (elapsedSec >= 10) stage = 'Parsing splits, stations & live checkpoints...';
+      else if (elapsedSec >= 3) stage = 'Fetching live HYROX splits from results.hyrox.com...';
+
+      const stageEl = document.getElementById('loadingStage');
+      const elapsedEl = document.getElementById('loadingElapsed');
+      const barEl = document.getElementById('loadingBarFill');
+      if (stageEl) stageEl.textContent = stage;
+      if (elapsedEl) elapsedEl.textContent = `${elapsedSec}s`;
+      if (barEl) barEl.style.width = `${pct}%`;
+
+      if (state.athletes.length > 0) {
+        document.getElementById('lastUpdated').textContent = `${stage} (${elapsedSec}s)`;
+      }
+    }
+
     async function fetchLive(forceRefresh) {
       if (state.loading) return;
       state.loading = true;
+      state.loadStartedAt = Date.now();
       const btn = document.getElementById('refreshBtn');
       const errBox = document.getElementById('errorBox');
       btn.disabled = true;
       btn.textContent = '↻ Syncing...';
       errBox.style.display = 'none';
+      if (state.loadTimer) clearInterval(state.loadTimer);
+      state.loadTimer = setInterval(updateLoadingProgress, 400);
       render();
 
       try {
@@ -631,6 +713,7 @@
         errBox.textContent = 'Error loading live tracking: ' + (err.message || err);
       } finally {
         state.loading = false;
+        if (state.loadTimer) { clearInterval(state.loadTimer); state.loadTimer = null; }
         state.countdown = 60;
         btn.disabled = false;
         btn.textContent = '↻ Refresh';
