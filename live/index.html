@@ -2,8 +2,15 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>F45 Morgan Hill — Live Race Tracker (Beta)</title>
+  <meta name="theme-color" content="#0b0f17" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="HYROX Live" />
+  <link rel="icon" type="image/png" href="../app_icon_clean.png" />
+  <link rel="apple-touch-icon" sizes="512x512" href="../app_icon_512.png" />
+  <link rel="manifest" href="manifest.json" />
   <style>
     :root {
       --bg: #0b0f17;
@@ -33,7 +40,7 @@
     .container {
       max-width: 960px;
       margin: 0 auto;
-      padding: 14px 14px 40px;
+      padding: max(14px, env(safe-area-inset-top)) 14px max(40px, env(safe-area-inset-bottom));
     }
     .header {
       display: flex;

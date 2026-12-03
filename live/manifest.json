@@ -1,0 +1,18 @@
+{
+  "name": "F45 Morgan Hill — HYROX Live Tracker",
+  "short_name": "HYROX Live",
+  "description": "Live HYROX race splits and tracking for F45 Training Morgan Hill athletes",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b0f17",
+  "theme_color": "#0b0f17",
+  "icons": [
+    {
+      "src": "../app_icon_512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
