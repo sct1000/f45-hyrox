@@ -6142,8 +6142,8 @@ function getLiveTrackingState(payload) {
   const raceCfg = getRaceConfig(p.eventId);
 
   const cache = CacheService.getScriptCache();
-  const cacheKey = 'live_tracking_v4_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
-  const staticCacheKey = 'live_tracking_static_v4_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
+  const cacheKey = 'live_tracking_v5_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
+  const staticCacheKey = 'live_tracking_static_v5_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
   const throttleKey = cacheKey + '_throttle';
 
   if (!forceRefresh || cache.get(throttleKey)) {
@@ -6217,7 +6217,13 @@ function getLiveTrackingState(payload) {
       e.startMins > 0 && e.startMins < 9999 &&
       e.startMins > nowMins + 10
     );
-    if (cached && !cached.fetchError && (cached.status === 'FINISHED' || cached.status === 'DQ' || isFutureDay || isTodayNotStartedYet)) {
+    const hasFinalRanks = Boolean(
+      cached &&
+      (cached.rankAG || cached.rankGender) &&
+      (cached.splits || []).some(function (s) { return s.name === 'Wall Balls' && Boolean(s.place); })
+    );
+    const isFinalized = Boolean(cached && ((cached.status === 'FINISHED' && hasFinalRanks) || cached.status === 'DQ'));
+    if (cached && !cached.fetchError && (isFinalized || isFutureDay || isTodayNotStartedYet)) {
       athletes.push(Object.assign({}, cached, {
         rowNumber: e.rowNumber,
         day: e.day || cached.day,
