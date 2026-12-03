@@ -185,7 +185,7 @@
       border: 1px solid var(--border);
       border-radius: 8px;
       padding: 2px;
-      shrink: 0;
+      flex-shrink: 0;
     }
     .seg-btn {
       padding: 5px 8px;
@@ -523,6 +523,32 @@
       return String(a.name || '').localeCompare(String(b.name || ''));
     }
 
+    const HYROX_SEGMENTS = [
+      'Running 1', '1000m SkiErg',
+      'Running 2', '50m Sled Push',
+      'Running 3', '50m Sled Pull',
+      'Running 4', '80m Burpee Broad Jump',
+      'Running 5', '1000m Row',
+      'Running 6', '200m Farmers Carry',
+      'Running 7', '100m Sandbag Lunges',
+      'Running 8', 'Wall Balls'
+    ];
+
+    function liveElapsedSec(a) {
+      if (a.status === 'LIVE' && a.startedAtMs > 0) {
+        return Math.max(a.elapsedSec || 0, Math.floor((Date.now() - a.startedAtMs) / 1000));
+      }
+      return a.elapsedSec || 0;
+    }
+
+    function expandSplits(a) {
+      const byName = {};
+      (a.splits || []).forEach(sp => {
+        if (sp && sp.name) byName[sp.name.toLowerCase()] = sp;
+      });
+      return HYROX_SEGMENTS.map(name => byName[name.toLowerCase()] || { name, time: '', place: '' });
+    }
+
     function render() {
       const q = state.search.trim().toLowerCase();
       const filtered = state.athletes.filter(a => {
@@ -579,7 +605,7 @@
               </div>
               ${a.completedSegments > 0 ? `
                 <div class="splits-grid">
-                  ${(a.splits || []).map((sp, idx) => {
+                  ${expandSplits(a).map((sp, idx) => {
                     const isCur = a.status === 'LIVE' && idx === a.completedSegments;
                     return `
                       <div class="split-row ${isCur ? 'current' : ''}">
@@ -593,6 +619,13 @@
             </div>
           ` : '';
 
+          const liveLabel = a.status === 'FINISHED'
+            ? 'Official Time'
+            : (a.status === 'LIVE' ? (a.startedAtMs > 0 ? 'Elapsed' : 'Last Split') : 'Start Wave');
+          const liveDisplay = a.status === 'UPCOMING'
+            ? (a.startWave || 'TBD')
+            : (fmtSec(liveElapsedSec(a)) || a.overallTime || '—');
+
           return `
             <div class="card" data-key="${esc(key)}">
               <div class="card-top">
@@ -604,8 +637,8 @@
                   <div class="card-name">${esc(a.name)}</div>
                 </div>
                 <div class="card-right">
-                  <div class="sub">${a.status === 'FINISHED' ? 'Official Time' : a.status === 'LIVE' ? 'Elapsed' : 'Start Wave'}</div>
-                  <div class="time-big" data-elapsed-key="${esc(key)}">${a.status === 'UPCOMING' ? esc(a.startWave || 'TBD') : esc(fmtSec(a.elapsedSec) || a.overallTime || '—')}</div>
+                  <div class="sub">${liveLabel}</div>
+                  <div class="time-big" data-elapsed-key="${esc(key)}">${esc(liveDisplay)}</div>
                 </div>
               </div>
 
@@ -640,7 +673,7 @@
         if (state.day !== 'ALL' && String(p.day || '').toLowerCase() !== state.day.toLowerCase()) return false;
         if (q && !(p.name + ' ' + p.division + ' ' + p.day).toLowerCase().includes(q)) return false;
         return true;
-      });
+      }).sort(compareChrono);
       if (filteredPending.length > 0 && (state.status === 'ALL' || state.status === 'UPCOMING')) {
         pendingEl.style.display = 'block';
         pendingEl.innerHTML = `
@@ -751,11 +784,10 @@
 
     setInterval(() => {
       state.athletes.forEach(a => {
-        if (a.status === 'LIVE' && a.elapsedSec > 0) {
-          a.elapsedSec += 1;
+        if (a.status === 'LIVE' && a.startedAtMs > 0) {
           const key = String(a.rowNumber || a.name);
           const el = document.querySelector(`[data-elapsed-key="${CSS.escape(key)}"]`);
-          if (el) el.textContent = fmtSec(a.elapsedSec);
+          if (el) el.textContent = fmtSec(liveElapsedSec(a));
         }
       });
       if (state.autoRefresh && !state.loading) {

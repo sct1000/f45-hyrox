@@ -5989,8 +5989,9 @@ function parseMikaTimingDetailHtml(html, entry) {
     splitMap[splits[i].name.toLowerCase()] = splits[i];
   }
 
-  const orderedSplits = [];
+  const completedSplits = [];
   let completedSegments = 0;
+  let completedSumSec = 0;
   let runSumSec = 0;
   let runCount = 0;
   let nextSegment = '';
@@ -6001,14 +6002,14 @@ function parseMikaTimingDetailHtml(html, entry) {
     if (matched && parseDurationSeconds_(matched.time) > 0) {
       completedSegments++;
       const sec = parseDurationSeconds_(matched.time);
+      completedSumSec += sec;
       if (segLabel.indexOf('Running ') === 0) {
         runSumSec += sec;
         runCount++;
       }
-      orderedSplits.push({ name: segLabel, time: matched.time, place: matched.place });
+      completedSplits.push({ name: segLabel, time: matched.time, place: matched.place });
     } else {
       if (!nextSegment) nextSegment = segLabel;
-      orderedSplits.push({ name: segLabel, time: '', place: '' });
     }
   }
 
@@ -6020,13 +6021,36 @@ function parseMikaTimingDetailHtml(html, entry) {
   }
 
   const latestCp = checkpoints.length > 0 ? checkpoints[checkpoints.length - 1] : null;
-  const elapsedSec = status === 'FINISHED' ? overallSec : (latestCp ? parseDurationSeconds_(latestCp.elapsed) : 0);
+  const fallbackLiveSec = completedSumSec + parseDurationSeconds_(roxzoneTime);
+  const elapsedSec = status === 'FINISHED'
+    ? overallSec
+    : (latestCp ? parseDurationSeconds_(latestCp.elapsed) : fallbackLiveSec);
+
+  let startedAtMs = 0;
+  if (status === 'LIVE' && latestCp && latestCp.timeOfDay) {
+    const todSec = parseDurationSeconds_(latestCp.timeOfDay);
+    const cpElapSec = parseDurationSeconds_(latestCp.elapsed);
+    if (todSec > 0 && cpElapSec > 0 && todSec >= cpElapSec) {
+      const startSecOfDay = todSec - cpElapSec;
+      try {
+        const tz = 'America/Los_Angeles';
+        const todayStr = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
+        const hh = String(Math.floor(startSecOfDay / 3600)).padStart(2, '0');
+        const mm = String(Math.floor((startSecOfDay % 3600) / 60)).padStart(2, '0');
+        const ss = String(startSecOfDay % 60).padStart(2, '0');
+        const tzOff = Utilities.formatDate(new Date(), tz, 'XXX');
+        const parsedMs = Date.parse(todayStr + 'T' + hh + ':' + mm + ':' + ss + tzOff);
+        if (!isNaN(parsedMs)) startedAtMs = parsedMs;
+      } catch (e) {}
+    }
+  }
+
   const avgRunPace = runCount > 0 ? formatDurationSeconds_(Math.round(runSumSec / runCount)) + ' /km' : '';
 
   let projectedFinish = '';
   if (status === 'FINISHED') {
     projectedFinish = overallTime;
-  } else if (status === 'LIVE' && elapsedSec > 0 && completedSegments > 0) {
+  } else if (status === 'LIVE' && elapsedSec > 0 && completedSegments >= 2) {
     projectedFinish = formatDurationSeconds_(Math.round(elapsedSec * (16 / completedSegments)));
   }
 
@@ -6076,6 +6100,7 @@ function parseMikaTimingDetailHtml(html, entry) {
     overallTime: overallTime,
     elapsedSec: elapsedSec,
     elapsedFormatted: formatDurationSeconds_(elapsedSec),
+    startedAtMs: startedAtMs,
     completedSegments: completedSegments,
     totalSegments: 16,
     currentStation: currentStation,
@@ -6086,7 +6111,7 @@ function parseMikaTimingDetailHtml(html, entry) {
     workoutTotal: workoutTotal,
     rankGender: rankGender,
     rankAG: rankAG,
-    splits: orderedSplits
+    splits: completedSplits
   };
 }
 
@@ -6100,7 +6125,8 @@ function getLiveTrackingState(payload) {
   const raceCfg = getRaceConfig(p.eventId);
 
   const cache = CacheService.getScriptCache();
-  const cacheKey = 'live_tracking_v1_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
+  const cacheKey = 'live_tracking_v2_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
+  const staticCacheKey = 'live_tracking_static_v2_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
   const throttleKey = cacheKey + '_throttle';
 
   if (!forceRefresh || cache.get(throttleKey)) {
@@ -6113,6 +6139,24 @@ function getLiveTrackingState(payload) {
       } catch (e) {}
     }
   }
+
+  let staticMap = {};
+  try {
+    const staticRaw = cache.get(staticCacheKey);
+    if (staticRaw) staticMap = JSON.parse(staticRaw) || {};
+  } catch (e) {}
+
+  const dayOrder = { thursday: 0, thu: 0, friday: 1, fri: 1, saturday: 2, sat: 2, sunday: 3, sun: 3 };
+  let todayRank = -1;
+  let nowMins = -1;
+  try {
+    const now = new Date();
+    const todayDow = Utilities.formatDate(now, 'America/Los_Angeles', 'EEEE').toLowerCase();
+    if (dayOrder[todayDow] !== undefined) todayRank = dayOrder[todayDow];
+    const nowH = parseInt(Utilities.formatDate(now, 'America/Los_Angeles', 'H'), 10);
+    const nowM = parseInt(Utilities.formatDate(now, 'America/Los_Angeles', 'm'), 10);
+    if (!isNaN(nowH) && !isNaN(nowM)) nowMins = nowH * 60 + nowM;
+  } catch (e) {}
 
   const ss = getSpreadsheetForMode(useTestSheet);
   const wavesState = getRaceWavesState(ss, raceCfg);
@@ -6141,7 +6185,35 @@ function getLiveTrackingState(payload) {
     }
   }
 
-  const requests = trackedEntries.map(function (e) {
+  const athletes = [];
+  const toFetch = [];
+  for (let i = 0; i < trackedEntries.length; i++) {
+    const e = trackedEntries[i];
+    const cached = staticMap[e.trackingUrl];
+    const eRank = dayOrder[String(e.day || '').trim().toLowerCase()];
+    const isFutureDay = (todayRank >= 0 && eRank !== undefined && eRank > todayRank);
+    const isTodayNotStartedYet = (
+      todayRank >= 0 &&
+      nowMins >= 0 &&
+      eRank === todayRank &&
+      cached && cached.status === 'UPCOMING' &&
+      e.startMins > 0 && e.startMins < 9999 &&
+      e.startMins > nowMins + 10
+    );
+    if (cached && !cached.fetchError && (cached.status === 'FINISHED' || isFutureDay || isTodayNotStartedYet)) {
+      athletes.push(Object.assign({}, cached, {
+        rowNumber: e.rowNumber,
+        day: e.day || cached.day,
+        startWave: e.startWave || cached.startWave,
+        startMins: e.startMins || cached.startMins,
+        division: e.division || cached.division
+      }));
+    } else {
+      toFetch.push(e);
+    }
+  }
+
+  const requests = toFetch.map(function (e) {
     return {
       url: e.trackingUrl,
       method: 'get',
@@ -6154,19 +6226,20 @@ function getLiveTrackingState(payload) {
     };
   });
 
-  const athletes = [];
   let fetchErrors = 0;
   if (requests.length > 0) {
     const responses = UrlFetchApp.fetchAll(requests);
     for (let i = 0; i < responses.length; i++) {
       const resp = responses[i];
-      const entry = trackedEntries[i];
+      const entry = toFetch[i];
       const code = resp.getResponseCode();
       if (code >= 200 && code < 300) {
-        athletes.push(parseMikaTimingDetailHtml(resp.getContentText(), entry));
+        const parsed = parseMikaTimingDetailHtml(resp.getContentText(), entry);
+        athletes.push(parsed);
+        staticMap[entry.trackingUrl] = parsed;
       } else {
         fetchErrors++;
-        const fallback = parseMikaTimingDetailHtml('', entry);
+        const fallback = staticMap[entry.trackingUrl] || parseMikaTimingDetailHtml('', entry);
         fallback.fetchError = 'HTTP ' + code;
         athletes.push(fallback);
       }
@@ -6174,7 +6247,6 @@ function getLiveTrackingState(payload) {
   }
 
   const statusOrder = { LIVE: 0, FINISHED: 1, UPCOMING: 2, PENDING: 3 };
-  const dayOrder = { thursday: 0, thu: 0, friday: 1, fri: 1, saturday: 2, sat: 2, sunday: 3, sun: 3 };
   const compareChrono = function (a, b) {
     const oa = statusOrder[a.status] !== undefined ? statusOrder[a.status] : 9;
     const ob = statusOrder[b.status] !== undefined ? statusOrder[b.status] : 9;
@@ -6195,6 +6267,7 @@ function getLiveTrackingState(payload) {
     eventName: raceCfg.name || 'HYROX Anaheim 2026',
     updatedAt: new Date().toISOString(),
     fromCache: false,
+    fetchedCount: toFetch.length,
     fetchErrors: fetchErrors,
     athletes: athletes,
     pending: pendingEntries
@@ -6203,6 +6276,7 @@ function getLiveTrackingState(payload) {
   try {
     cache.put(cacheKey, JSON.stringify(result), 45);
     cache.put(throttleKey, '1', 15);
+    cache.put(staticCacheKey, JSON.stringify(staticMap), 21600);
   } catch (e) {}
 
   return result;
