@@ -653,7 +653,9 @@
                     return `
                       <div class="split-row ${isCur ? 'current' : ''}">
                         <span style="color:${sp.time ? 'var(--text)' : isCur ? 'var(--success)' : 'var(--muted)'}">${idx + 1}. ${esc(sp.name)}${isCur ? ' • Now' : ''}</span>
-                        <span class="mono" style="font-weight:${sp.time ? '700' : '400'};color:${sp.time ? 'var(--text)' : 'var(--muted)'}">${sp.time ? `${esc(sp.time)}${sp.place ? ` <span style="color:var(--muted);font-weight:400">(#${esc(sp.place)})</span>` : ''}` : '—'}</span>
+                        ${isCur && a.checkpointAtMs > 0
+                          ? `<span class="mono" style="font-weight:700;color:var(--success)" data-seg-drawer-key="${esc(key)}">${esc(fmtSec(liveSegmentSec(a)) || '00:00')}</span>`
+                          : `<span class="mono" style="font-weight:${sp.time ? '700' : '400'};color:${sp.time ? 'var(--text)' : 'var(--muted)'}">${sp.time ? `${esc(sp.time)}${sp.place ? ` <span style="color:var(--muted);font-weight:400">(#${esc(sp.place)})</span>` : ''}` : '—'}</span>`}
                       </div>
                     `;
                   }).join('')}
@@ -851,8 +853,11 @@
           const el = document.querySelector(`[data-elapsed-key="${CSS.escape(key)}"]`);
           if (el) el.textContent = fmtSec(liveElapsedSec(a));
           if (a.checkpointAtMs > 0) {
+            const segStr = fmtSec(liveSegmentSec(a)) || '00:00';
             const segEl = document.querySelector(`[data-seg-key="${CSS.escape(key)}"]`);
-            if (segEl) segEl.textContent = fmtSec(liveSegmentSec(a)) || '00:00';
+            if (segEl) segEl.textContent = segStr;
+            const segDrawerEl = document.querySelector(`[data-seg-drawer-key="${CSS.escape(key)}"]`);
+            if (segDrawerEl) segDrawerEl.textContent = segStr;
           }
         }
       });
