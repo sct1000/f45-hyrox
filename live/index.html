@@ -936,9 +936,10 @@
           api: '1',
           action: 'getLiveTracking',
           test: useTestSheet ? '1' : '0',
-          forceRefresh: forceRefresh ? '1' : '0'
+          forceRefresh: forceRefresh ? '1' : '0',
+          _: String(Date.now())
         });
-        const resp = await fetch(`${SCRIPT_API_URL}?${qs.toString()}`);
+        const resp = await fetch(`${SCRIPT_API_URL}?${qs.toString()}`, { cache: 'no-store' });
         const data = await resp.json();
         if (!data.ok) throw new Error(data.error || 'Failed to load live tracking');
         const s = data.state || {};
@@ -968,6 +969,7 @@
         state.loading = false;
         if (state.loadTimer) { clearInterval(state.loadTimer); state.loadTimer = null; }
         state.countdown = 60;
+        state.nextRefreshAt = Date.now() + 60000;
         btn.disabled = false;
         btn.textContent = '↻ Refresh';
         render();
@@ -1021,6 +1023,12 @@
 
     document.getElementById('refreshBtn').addEventListener('click', () => fetchLive(true));
 
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && state.autoRefresh && !state.loading && state.nextRefreshAt && Date.now() >= state.nextRefreshAt) {
+        fetchLive(false);
+      }
+    });
+
     setInterval(() => {
       updateNextWaveCountdown();
       state.athletes.forEach(a => {
@@ -1038,11 +1046,12 @@
         }
       });
       if (state.autoRefresh && !state.loading) {
-        state.countdown -= 1;
-        if (state.countdown <= 0) {
+        const rem = state.nextRefreshAt ? Math.max(0, Math.ceil((state.nextRefreshAt - Date.now()) / 1000)) : (state.countdown - 1);
+        state.countdown = rem;
+        if (rem <= 0) {
           fetchLive(false);
         } else {
-          document.getElementById('countdown').textContent = `${state.countdown}s`;
+          document.getElementById('countdown').textContent = `${rem}s`;
         }
       }
     }, 1000);
