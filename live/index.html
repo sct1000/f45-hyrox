@@ -496,7 +496,7 @@
     <div class="kpi-grid" id="kpiGrid">
       <button type="button" class="kpi" data-kpi-status="LIVE"><div class="kpi-label">🔥 Racing Now</div><div class="kpi-val" style="color:var(--success)" id="kpiLive">—</div></button>
       <button type="button" class="kpi" data-kpi-status="FINISHED"><div class="kpi-label">🏁 Finished</div><div class="kpi-val" style="color:var(--link)" id="kpiDone">—</div></button>
-      <button type="button" class="kpi" data-kpi-status="UPCOMING"><div class="kpi-label">⏳ Upcoming</div><div class="kpi-val" style="color:var(--warning)" id="kpiUpcoming">—</div></button>
+      <button type="button" class="kpi" data-kpi-status="UPCOMING"><div class="kpi-label">⏳ Upcoming</div><div class="kpi-val" style="color:var(--warning)" id="kpiUpcoming">—</div><div class="sub mono" id="kpiNextWave" style="margin-top:3px;font-size:11px;"></div></button>
       <button type="button" class="kpi active" data-kpi-status="ALL"><div class="kpi-label">📊 Tracked Races</div><div class="kpi-val" id="kpiTotal">—</div></button>
     </div>
 
@@ -687,6 +687,53 @@
       return HYROX_SEGMENTS.map(name => byName[name.toLowerCase()] || { name, time: '', place: '' });
     }
 
+    function getWaveStartMs(a) {
+      const dayDates = {
+        thursday: '2026-12-03', thu: '2026-12-03',
+        friday: '2026-12-04', fri: '2026-12-04',
+        saturday: '2026-12-05', sat: '2026-12-05',
+        sunday: '2026-12-06', sun: '2026-12-06'
+      };
+      const dateStr = dayDates[String(a.day || '').trim().toLowerCase()];
+      const mins = Number(a.startMins);
+      if (!dateStr || !mins || mins >= 9999) return 0;
+      const hh = String(Math.floor(mins / 60)).padStart(2, '0');
+      const mm = String(mins % 60).padStart(2, '0');
+      const ms = Date.parse(`${dateStr}T${hh}:${mm}:00-08:00`);
+      return isNaN(ms) ? 0 : ms;
+    }
+
+    function updateNextWaveCountdown() {
+      const el = document.getElementById('kpiNextWave');
+      if (!el) return;
+      const now = Date.now();
+      let next = null;
+      let nextMs = Infinity;
+      const pool = (state.athletes || []).concat(state.pending || []);
+      for (const a of pool) {
+        if (a.status !== 'UPCOMING' && a.status !== 'PENDING') continue;
+        const ms = getWaveStartMs(a);
+        if (ms > now && ms < nextMs) {
+          nextMs = ms;
+          next = a;
+        }
+      }
+      if (!next) {
+        el.textContent = '';
+        return;
+      }
+      const diffSec = Math.max(0, Math.floor((nextMs - now) / 1000));
+      const d = Math.floor(diffSec / 86400);
+      const h = Math.floor((diffSec % 86400) / 3600);
+      const m = Math.floor((diffSec % 3600) / 60);
+      const s = diffSec % 60;
+      let cd;
+      if (d > 0) cd = `${d}d ${h}h`;
+      else if (h > 0) cd = `${h}h ${m}m`;
+      else cd = `${m}m ${String(s).padStart(2, '0')}s`;
+      el.textContent = `Next: ${cd} (${shortDay(next.day)} ${next.startWave})`;
+    }
+
     function render() {
       const q = state.search.trim().toLowerCase();
       const filtered = state.athletes.filter(a => {
@@ -706,6 +753,7 @@
       document.getElementById('kpiDone').textContent = state.athletes.filter(a => a.status === 'FINISHED' || a.status === 'DQ').length;
       document.getElementById('kpiUpcoming').textContent = state.athletes.filter(a => a.status === 'UPCOMING').length;
       document.getElementById('kpiTotal').textContent = state.athletes.length;
+      updateNextWaveCountdown();
 
       const listEl = document.getElementById('athleteList');
       if (!state.athletes.length && state.loading) {
@@ -974,6 +1022,7 @@
     document.getElementById('refreshBtn').addEventListener('click', () => fetchLive(true));
 
     setInterval(() => {
+      updateNextWaveCountdown();
       state.athletes.forEach(a => {
         if (a.status === 'LIVE' && a.startedAtMs > 0) {
           const key = String(a.rowNumber || a.name);
