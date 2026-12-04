@@ -6095,7 +6095,7 @@ function parseMikaTimingDetailHtml(html, entry) {
   const fallbackLiveSec = completedSumSec + parseDurationSeconds_(roxzoneTime);
   const elapsedSec = status === 'FINISHED'
     ? overallSec
-    : Math.max(refCp ? parseDurationSeconds_(refCp.elapsed) : 0, fallbackLiveSec);
+    : (refCp ? parseDurationSeconds_(refCp.elapsed) : fallbackLiveSec);
 
   let startedAtMs = 0;
   if (status === 'LIVE' && refCp && refCp.timeOfDay) {
@@ -6220,8 +6220,8 @@ function getLiveTrackingState(payload) {
   const raceCfg = getRaceConfig(p.eventId);
 
   const cache = CacheService.getScriptCache();
-  const cacheKey = 'live_tracking_v10_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
-  const staticCacheKey = 'live_tracking_static_v10_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
+  const cacheKey = 'live_tracking_v11_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
+  const staticCacheKey = 'live_tracking_static_v11_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
   const throttleKey = cacheKey + '_throttle';
 
   if (!forceRefresh || cache.get(throttleKey)) {
