@@ -863,6 +863,16 @@
           ].filter(Boolean).join('');
 
           const isJustFinished = a.status === 'FINISHED' && (state.justFinishedUntil[key] || 0) > Date.now();
+          let curLabel = shortSegName((a.currentStation || 'Scheduled').replace(/\s+In$/i, ''));
+          if (a.status === 'LIVE') {
+            const runM = curLabel.match(/^Run\s+(\d+)$/i);
+            if (runM) {
+              const segIdx = HYROX_SEGMENTS.indexOf('Running ' + runM[1]);
+              if (segIdx !== -1 && segIdx + 1 < HYROX_SEGMENTS.length) {
+                curLabel += ` (Next · ${HYROX_SEGMENTS[segIdx + 1]})`;
+              }
+            }
+          }
           return `
             <div class="card${a.status === 'LIVE' ? ' is-live' : ''}${isJustFinished ? ' just-finished' : ''}" data-key="${esc(key)}">
               <div class="card-top">
@@ -881,7 +891,7 @@
 
               <div class="progress-wrap">
                 <div class="progress-head">
-                  <span style="color:${a.status === 'LIVE' ? 'var(--success)' : 'var(--muted)'};font-weight:600">${esc(shortSegName((a.currentStation || 'Scheduled').replace(/\s+In$/i, '')))}${a.status === 'LIVE' && a.checkpointAtMs > 0 ? ` · <span class="mono" data-seg-key="${esc(key)}">${esc(fmtSegSec(liveSegmentSec(a)))}</span>` : ''}</span>
+                  <span style="color:${a.status === 'LIVE' ? 'var(--success)' : 'var(--muted)'};font-weight:600">${esc(curLabel)}${a.status === 'LIVE' && a.checkpointAtMs > 0 ? ` · <span class="mono" data-seg-key="${esc(key)}">${esc(fmtSegSec(liveSegmentSec(a)))}</span>` : ''}</span>
                   <span class="mono sub">${a.completedSegments || 0} / 16</span>
                 </div>
                 <div class="bar-bg"><div class="bar-fill" style="width:${pct}%;background:${barColor}"></div></div>
