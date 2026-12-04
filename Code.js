@@ -5849,6 +5849,18 @@ const HYROX_STANDARD_SEGMENTS = [
   'Running 8', 'Wall Balls'
 ];
 
+// Empirical normalized segment shares from 2026 Anaheim finishers (sum = 1.0)
+const HYROX_SEGMENT_WEIGHTS = {
+  'Running 1': 0.0851, '1000m SkiErg': 0.0558,
+  'Running 2': 0.0807, '50m Sled Push': 0.0238,
+  'Running 3': 0.0810, '50m Sled Pull': 0.0516,
+  'Running 4': 0.0720, '80m Burpee Broad Jump': 0.0527,
+  'Running 5': 0.0806, '1000m Row': 0.0621,
+  'Running 6': 0.0805, '200m Farmers Carry': 0.0233,
+  'Running 7': 0.0805, '100m Sandbag Lunges': 0.0487,
+  'Running 8': 0.0611, 'Wall Balls': 0.0603
+};
+
 /**
  * Strips HTML tags and decodes common HTML entities.
  */
@@ -6156,7 +6168,14 @@ function parseMikaTimingDetailHtml(html, entry) {
   if (status === 'FINISHED') {
     projectedFinish = overallTime;
   } else if (status === 'LIVE' && elapsedSec > 0 && completedSegments >= 2) {
-    projectedFinish = formatDurationSeconds_(Math.round(elapsedSec * (16 / completedSegments)));
+    let completedWeight = 0;
+    for (let i = 0; i < completedSplits.length; i++) {
+      completedWeight += (HYROX_SEGMENT_WEIGHTS[completedSplits[i].name] || (1 / 16));
+    }
+    const estSec = completedWeight > 0
+      ? Math.max(elapsedSec, Math.round(elapsedSec / Math.min(1, completedWeight)))
+      : Math.round(elapsedSec * (16 / completedSegments));
+    projectedFinish = formatDurationSeconds_(estSec);
   }
 
   let currentStation = '';
@@ -6244,8 +6263,8 @@ function getLiveTrackingState(payload) {
   const raceCfg = getRaceConfig(p.eventId);
 
   const cache = CacheService.getScriptCache();
-  const cacheKey = 'live_tracking_v12_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
-  const staticCacheKey = 'live_tracking_static_v12_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
+  const cacheKey = 'live_tracking_v13_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
+  const staticCacheKey = 'live_tracking_static_v13_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
   const throttleKey = cacheKey + '_throttle';
 
   if (!forceRefresh || cache.get(throttleKey)) {
