@@ -815,7 +815,7 @@
                 <span class="sub">
                   ${a.roxzoneTime ? `Roxzone: <strong class="mono" style="color:var(--text)">${esc(a.roxzoneTime)}</strong> · ` : ''}
                   ${a.ageGroup ? `AG: <strong style="color:var(--text)">${esc(a.ageGroup)}</strong> · ` : ''}
-                  ${a.trackingUrl ? `<a href="${esc(a.trackingUrl)}" target="_blank" rel="noopener" style="color:var(--link)">View on HYROX ↗</a>` : ''}
+                  ${a.trackingUrl ? `<a href="${esc(a.trackingUrl)}" target="_blank" rel="noopener" title="View on HYROX" aria-label="View on HYROX" style="color:var(--link);display:inline-flex;align-items:center;gap:3px;text-decoration:none;vertical-align:middle;"><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><polygon points="6.6,4 15.6,4 14.6,5.8 5.6,5.8"/><polygon points="5.4,6.4 14.4,6.4 13.4,8.2 4.4,8.2"/><polygon points="4.2,8.8 13.2,8.8 12.2,10.6 3.2,10.6"/><polygon points="2.8,11.2 21.2,11.2 20.2,13 1.8,13"/><polygon points="11.8,13.6 20.8,13.6 19.8,15.4 10.8,15.4"/><polygon points="10.6,16 19.6,16 18.6,17.8 9.6,17.8"/><polygon points="9.4,18.4 18.4,18.4 17.4,20.2 8.4,20.2"/></svg><span>↗</span></a>` : ''}
                 </span>
               </div>
               ${a.completedSegments > 0 ? `
