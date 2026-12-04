@@ -979,7 +979,12 @@
       showToast(title, body);
       if ('Notification' in window && Notification.permission === 'granted') {
         try {
-          new Notification(title, { body: body || '', icon: 'icon-512.png', tag: title });
+          const n = new Notification(title, { body: body || '', icon: 'icon-512.png', tag: title });
+          n.onclick = ev => {
+            if (ev && ev.preventDefault) ev.preventDefault();
+            window.focus();
+            n.close();
+          };
         } catch (e) {}
       }
     }
