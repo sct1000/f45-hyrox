@@ -354,7 +354,7 @@
       }
       if (metric === 'ROXZONE') {
         const sec = parseSec(a.roxzoneTime);
-        return sec > 0 ? { sec, label: a.roxzoneTime, sub: a.division } : null;
+        return sec > 0 ? { sec, label: a.roxzoneTime, sub: formatDiv(a.division) } : null;
       }
       if (metric === 'RUN_TOTAL') {
         const official = parseSec(a.runTotal);

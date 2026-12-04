@@ -606,6 +606,10 @@
       return s.slice(0, 3) || s;
     }
 
+    function formatDiv(d) {
+      return String(d || '').replace(/\s+Open$/i, '').trim();
+    }
+
     function launchFinishConfetti() {
       if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
       const canvas = document.createElement('canvas');
@@ -879,7 +883,7 @@
                 <div style="min-width:0">
                   <div class="badge-row">
                     ${statusTag(a)}
-                    <span class="sub">${esc(shortDay(a.day))} · ${esc(a.division)}${a.bib ? ` · Bib #${esc(a.bib)}` : ''}</span>
+                    <span class="sub">${esc(shortDay(a.day))} · ${esc(formatDiv(a.division))}${a.bib ? ` · Bib #${esc(a.bib)}` : ''}</span>
                   </div>
                   <div class="card-name">${esc(a.name)}</div>
                 </div>
@@ -929,7 +933,7 @@
           <div class="sub" style="margin-bottom:8px">These athletes don't have a direct MikaTiming link in the sheet yet.</div>
           ${filteredPending.map(p => `
             <div class="pending-item">
-              <span><strong>${esc(p.name)}</strong> <span class="sub">· ${esc(p.division)}</span></span>
+              <span><strong>${esc(p.name)}</strong> <span class="sub">· ${esc(formatDiv(p.division))}</span></span>
               <span class="mono sub">${esc(shortDay(p.day))} ${esc(p.startWave)}</span>
             </div>
           `).join('')}
@@ -1046,7 +1050,7 @@
           const prev = state.prevStatusByKey[key];
           if (hadPrev && prev) {
             if (prev === 'UPCOMING' && a.status === 'LIVE') {
-              notifyEvent(`🔥 ${a.name} started!`, [a.division, shortSegName(a.currentStation)].filter(Boolean).join(' · '));
+              notifyEvent(`🔥 ${a.name} started!`, [formatDiv(a.division), shortSegName(a.currentStation)].filter(Boolean).join(' · '));
             } else if (prev !== 'FINISHED' && a.status === 'FINISHED') {
               state.justFinishedUntil[key] = nowMs + 7000;
               newlyFinished = true;
