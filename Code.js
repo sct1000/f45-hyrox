@@ -6010,30 +6010,51 @@ function parseMikaTimingDetailHtml(html, entry) {
   let runCount = 0;
   let lastCompletedIdx = -1;
 
+  let anyRunEst = false;
+
   for (let i = 0; i < HYROX_STANDARD_SEGMENTS.length; i++) {
     const segLabel = HYROX_STANDARD_SEGMENTS[i];
     const matched = splitMap[segLabel.toLowerCase()] || null;
+    const isRun = segLabel.indexOf('Running ') === 0;
+    const prevOutSec = (isRun && i >= 2) ? (cpMap[HYROX_STANDARD_SEGMENTS[i - 1].toLowerCase() + ' out'] || 0) : 0;
+    const nextInSec = (isRun && i >= 2 && i + 1 < HYROX_STANDARD_SEGMENTS.length) ? (cpMap[HYROX_STANDARD_SEGMENTS[i + 1].toLowerCase() + ' in'] || 0) : 0;
+    const maxPossibleRunSec = (prevOutSec > 0 && nextInSec > prevOutSec) ? (nextInSec - prevOutSec) : 0;
+
     if (matched && parseDurationSeconds_(matched.time) > 0) {
       completedSegments++;
       lastCompletedIdx = i;
-      const sec = parseDurationSeconds_(matched.time);
-      completedSumSec += sec;
-      if (segLabel.indexOf('Running ') === 0) {
-        runSumSec += sec;
+      const rawSec = parseDurationSeconds_(matched.time);
+      if (isRun && maxPossibleRunSec > 0 && rawSec > maxPossibleRunSec) {
+        let betterSec = maxPossibleRunSec;
+        for (let c = 0; c < checkpoints.length; c++) {
+          const ck = String(checkpoints[c].name || '').toLowerCase();
+          const cs = parseDurationSeconds_(checkpoints[c].elapsed);
+          if (ck === 'rox in' && cs > prevOutSec && cs <= nextInSec) {
+            betterSec = cs - prevOutSec;
+            break;
+          }
+        }
+        completedSumSec += betterSec;
+        runSumSec += betterSec;
         runCount++;
+        anyRunEst = true;
+        completedSplits.push({ name: segLabel, time: formatDurationSeconds_(betterSec), place: '', est: true });
+      } else {
+        completedSumSec += rawSec;
+        if (isRun) {
+          runSumSec += rawSec;
+          runCount++;
+        }
+        completedSplits.push({ name: segLabel, time: matched.time, place: matched.place });
       }
-      completedSplits.push({ name: segLabel, time: matched.time, place: matched.place });
-    } else if (segLabel.indexOf('Running ') === 0 && i >= 2 && i + 1 < HYROX_STANDARD_SEGMENTS.length) {
-      const prevOutSec = cpMap[HYROX_STANDARD_SEGMENTS[i - 1].toLowerCase() + ' out'] || 0;
-      const nextInSec = cpMap[HYROX_STANDARD_SEGMENTS[i + 1].toLowerCase() + ' in'] || 0;
-      if (prevOutSec > 0 && nextInSec > prevOutSec) {
-        const infSec = nextInSec - prevOutSec;
-        completedSegments++;
-        lastCompletedIdx = i;
-        runSumSec += infSec;
-        runCount++;
-        completedSplits.push({ name: segLabel, time: formatDurationSeconds_(infSec), place: '', est: true });
-      }
+    } else if (isRun && maxPossibleRunSec > 0) {
+      const infSec = maxPossibleRunSec;
+      completedSegments++;
+      lastCompletedIdx = i;
+      runSumSec += infSec;
+      runCount++;
+      anyRunEst = true;
+      completedSplits.push({ name: segLabel, time: formatDurationSeconds_(infSec), place: '', est: true });
     } else if (segLabel.indexOf('Running ') !== 0 && i + 1 < HYROX_STANDARD_SEGMENTS.length) {
       const stInKey = segLabel.toLowerCase() + ' in';
       const stInSec = cpMap[stInKey] || 0;
@@ -6124,6 +6145,9 @@ function parseMikaTimingDetailHtml(html, entry) {
   }
 
   const avgRunPace = runCount > 0 ? formatDurationSeconds_(Math.round(runSumSec / runCount)) + ' /km' : '';
+  if (anyRunEst && runCount === 8 && runSumSec > 0) {
+    runTotal = formatDurationSeconds_(runSumSec);
+  }
   const checkpointAtMs = (startedAtMs > 0 && refCp)
     ? (startedAtMs + parseDurationSeconds_(refCp.elapsed) * 1000)
     : 0;
@@ -6220,8 +6244,8 @@ function getLiveTrackingState(payload) {
   const raceCfg = getRaceConfig(p.eventId);
 
   const cache = CacheService.getScriptCache();
-  const cacheKey = 'live_tracking_v11_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
-  const staticCacheKey = 'live_tracking_static_v11_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
+  const cacheKey = 'live_tracking_v12_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
+  const staticCacheKey = 'live_tracking_static_v12_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
   const throttleKey = cacheKey + '_throttle';
 
   if (!forceRefresh || cache.get(throttleKey)) {
