@@ -215,18 +215,37 @@
       margin-right: 4px;
     }
     .pb-tag {
+      position: relative;
+      overflow: hidden;
       display: inline-flex;
       align-items: center;
       gap: 3px;
       margin-left: 6px;
-      padding: 1px 6px;
+      padding: 1px 7px;
       border-radius: 999px;
       font-size: 10px;
       font-weight: 800;
-      background: rgba(255, 210, 0, 0.2);
-      color: var(--gold);
-      border: 1px solid rgba(255, 210, 0, 0.6);
+      background: linear-gradient(135deg, rgba(255, 210, 0, 0.28), rgba(245, 158, 11, 0.22));
+      color: #ffe45e;
+      border: 1px solid rgba(255, 210, 0, 0.8);
+      box-shadow: 0 0 10px rgba(255, 210, 0, 0.3);
       vertical-align: middle;
+    }
+    .pb-tag::after {
+      content: '';
+      position: absolute;
+      top: -40%;
+      left: -60%;
+      width: 45%;
+      height: 180%;
+      background: linear-gradient(110deg, transparent 0%, rgba(255, 255, 255, 0.55) 50%, transparent 100%);
+      transform: skewX(-20deg);
+      animation: pbShimmer 2.8s ease-in-out infinite;
+      pointer-events: none;
+    }
+    @keyframes pbShimmer {
+      0% { left: -60%; }
+      45%, 100% { left: 135%; }
     }
 
     .leaders-grid {
@@ -448,7 +467,7 @@
         const rowClass = rank <= 3 ? `top-${rank}` : '';
         const medal = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : rank;
         const pbPill = (isOverall && a.isNewPb)
-          ? `<span class="pb-tag">🏆 NEW PB${typeof a.pbDeltaSec === 'number' ? ` -${esc(fmtSec(Math.abs(a.pbDeltaSec)))}` : ''}</span>`
+          ? `<span class="pb-tag">✨ 🏆 NEW PB${typeof a.pbDeltaSec === 'number' ? ` -${esc(fmtSec(Math.abs(a.pbDeltaSec)))}` : ''} ✨</span>`
           : '';
         const pbSub = (isOverall && a.soloPb && !a.isNewPb) ? `PB ${a.soloPb}` : '';
         const subText = [showDivision ? formatDiv(a.division) : '', m.sub, pbSub].filter(Boolean).join(' · ');

@@ -285,7 +285,7 @@
       }
     }
     @media (prefers-reduced-motion: reduce) {
-      .card.is-live, .card.just-finished { animation: none; }
+      .card.is-live, .card.just-finished, .pb-pill-new, .pb-pill-new::after, .pb-sparkle { animation: none; }
     }
     .card.just-finished {
       background: linear-gradient(180deg, rgba(255, 210, 0, 0.12), rgba(59, 130, 246, 0.08) 45%, var(--card) 85%);
@@ -355,7 +355,44 @@
     .judge-dq { background: rgba(239, 68, 68, 0.14); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.35); }
     .judge-info { background: rgba(59, 130, 246, 0.12); color: var(--link); border: 1px solid rgba(59, 130, 246, 0.3); }
     .pb-pill { background: rgba(255, 210, 0, 0.08); color: #e5d283; border: 1px solid rgba(255, 210, 0, 0.25); }
-    .pb-pill-new { background: rgba(255, 210, 0, 0.2); color: #ffd200; border: 1px solid rgba(255, 210, 0, 0.65); font-weight: 700; }
+    .pb-pill-new {
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(135deg, rgba(255, 210, 0, 0.28), rgba(245, 158, 11, 0.22));
+      color: #ffe45e;
+      border: 1px solid rgba(255, 210, 0, 0.8);
+      font-weight: 700;
+      box-shadow: 0 0 10px rgba(255, 210, 0, 0.25);
+      animation: pbGlow 2.4s ease-in-out infinite;
+    }
+    .pb-pill-new::after {
+      content: '';
+      position: absolute;
+      top: -40%;
+      left: -60%;
+      width: 45%;
+      height: 180%;
+      background: linear-gradient(110deg, transparent 0%, rgba(255, 255, 255, 0.55) 50%, transparent 100%);
+      transform: skewX(-20deg);
+      animation: pbShimmer 2.8s ease-in-out infinite;
+      pointer-events: none;
+    }
+    .pb-sparkle {
+      display: inline-block;
+      animation: pbTwinkle 1.6s ease-in-out infinite;
+    }
+    @keyframes pbShimmer {
+      0% { left: -60%; }
+      45%, 100% { left: 135%; }
+    }
+    @keyframes pbGlow {
+      0%, 100% { box-shadow: 0 0 8px rgba(255, 210, 0, 0.22), 0 0 2px rgba(255, 255, 255, 0.15); }
+      50% { box-shadow: 0 0 16px rgba(255, 210, 0, 0.55), 0 0 6px rgba(255, 240, 150, 0.4); }
+    }
+    @keyframes pbTwinkle {
+      0%, 100% { transform: scale(1) rotate(0deg); opacity: 0.85; }
+      50% { transform: scale(1.25) rotate(12deg); opacity: 1; }
+    }
     .pb-pill-pace { background: rgba(34, 197, 94, 0.14); color: var(--success); border: 1px solid rgba(34, 197, 94, 0.38); }
 
     .progress-wrap { margin-top: 12px; }
@@ -756,7 +793,7 @@
       const raceLabel = a.soloPbRace ? ` · ${esc(a.soloPbRace)}` : '';
       if (a.isNewPb) {
         const diff = typeof a.pbDeltaSec === 'number' ? `-${fmtDeltaSec(a.pbDeltaSec)}` : '';
-        return `<span class="judge-pill pb-pill-new">🏆 NEW PB${diff ? ` · ${esc(diff)}` : ''} (prev ${esc(a.soloPb)}${raceLabel})</span>`;
+        return `<span class="judge-pill pb-pill-new"><span class="pb-sparkle">✨</span> 🏆 NEW PB${diff ? ` · ${esc(diff)}` : ''} (prev ${esc(a.soloPb)}${raceLabel}) <span class="pb-sparkle">✨</span></span>`;
       }
       if (a.status === 'FINISHED' && typeof a.pbDeltaSec === 'number') {
         const sign = a.pbDeltaSec === 0 ? 'tied' : `+${fmtDeltaSec(a.pbDeltaSec)}`;
