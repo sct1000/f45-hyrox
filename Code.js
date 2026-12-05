@@ -6165,7 +6165,7 @@ function parseMikaTimingDetailHtml(html, entry) {
     : 0;
 
   const isExplicitDnf = /^dnf$/i.test(overallTime) || /\bdnf\b|did not finish/i.test(raceInfo);
-  const isStalledDnf = status === 'LIVE' && checkpointAtMs > 0 && (Date.now() - checkpointAtMs) >= 45 * 60 * 1000;
+  const isStalledDnf = status === 'LIVE' && checkpointAtMs > 0 && (Date.now() - checkpointAtMs) >= 35 * 60 * 1000;
   if (isExplicitDnf || isStalledDnf) {
     status = 'DNF';
     startedAtMs = 0;
