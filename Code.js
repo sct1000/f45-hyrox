@@ -6160,9 +6160,17 @@ function parseMikaTimingDetailHtml(html, entry) {
   if (anyRunEst && runCount === 8 && runSumSec > 0) {
     runTotal = formatDurationSeconds_(runSumSec);
   }
-  const checkpointAtMs = (startedAtMs > 0 && refCp)
+  let checkpointAtMs = (startedAtMs > 0 && refCp)
     ? (startedAtMs + parseDurationSeconds_(refCp.elapsed) * 1000)
     : 0;
+
+  const isExplicitDnf = /^dnf$/i.test(overallTime) || /\bdnf\b|did not finish/i.test(raceInfo);
+  const isStalledDnf = status === 'LIVE' && checkpointAtMs > 0 && (Date.now() - checkpointAtMs) >= 45 * 60 * 1000;
+  if (isExplicitDnf || isStalledDnf) {
+    status = 'DNF';
+    startedAtMs = 0;
+    checkpointAtMs = 0;
+  }
 
   let projectedFinish = '';
   if (status === 'FINISHED') {
@@ -6181,6 +6189,9 @@ function parseMikaTimingDetailHtml(html, entry) {
   let currentStation = '';
   if (status === 'DQ') {
     currentStation = disqualReason ? ('DQ: ' + disqualReason) : 'Disqualified';
+  } else if (status === 'DNF') {
+    const lastSpot = refCp ? String(refCp.name || '').replace(/\s+(In|Out)$/i, '').trim() : '';
+    currentStation = lastSpot ? ('DNF (last: ' + lastSpot + ')') : 'DNF';
   } else if (status === 'FINISHED') {
     currentStation = 'Finished';
   } else if (status === 'LIVE') {
@@ -6263,8 +6274,8 @@ function getLiveTrackingState(payload) {
   const raceCfg = getRaceConfig(p.eventId);
 
   const cache = CacheService.getScriptCache();
-  const cacheKey = 'live_tracking_v13_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
-  const staticCacheKey = 'live_tracking_static_v13_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
+  const cacheKey = 'live_tracking_v14_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
+  const staticCacheKey = 'live_tracking_static_v14_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
   const throttleKey = cacheKey + '_throttle';
 
   if (!forceRefresh || cache.get(throttleKey)) {
@@ -6393,7 +6404,7 @@ function getLiveTrackingState(payload) {
     }
   }
 
-  const statusOrder = { LIVE: 0, FINISHED: 1, DQ: 2, UPCOMING: 3, PENDING: 4 };
+  const statusOrder = { LIVE: 0, FINISHED: 1, DNF: 2, DQ: 3, UPCOMING: 4, PENDING: 5 };
   const compareChrono = function (a, b) {
     const oa = statusOrder[a.status] !== undefined ? statusOrder[a.status] : 9;
     const ob = statusOrder[b.status] !== undefined ? statusOrder[b.status] : 9;
