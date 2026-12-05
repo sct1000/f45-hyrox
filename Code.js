@@ -6266,7 +6266,20 @@ function parseMikaTimingDetailHtml(html, entry) {
 }
 
 /**
- * Reads the 'Personal Bests' tab (Athlete | Solo PB | Race) into a lowercase name map.
+ * Normalizes a Solo athlete name or Doubles pair ("A & B" sorted alphabetically) for PB matching.
+ */
+function normalizePbKey_(rawName) {
+  const s = String(rawName || '').trim().toLowerCase();
+  if (!s) return '';
+  if (s.indexOf('&') === -1) return s;
+  const parts = s.split('&').map(function (p) { return p.trim(); }).filter(Boolean);
+  if (parts.length !== 2) return '';
+  parts.sort();
+  return parts.join(' & ');
+}
+
+/**
+ * Reads the 'Personal Bests' tab (Athlete/Pair | PB | Race) into a normalized key map.
  */
 function loadPersonalBestsMap_(ss) {
   const map = {};
@@ -6276,7 +6289,7 @@ function loadPersonalBestsMap_(ss) {
   const values = sheet.getDataRange().getDisplayValues();
   for (let i = 1; i < values.length; i++) {
     const row = values[i];
-    const nameKey = String(row[0] || '').trim().toLowerCase();
+    const nameKey = normalizePbKey_(row[0]);
     const timeStr = String(row[1] || '').trim();
     const race = String(row[2] || '').trim();
     if (!nameKey || !timeStr) continue;
@@ -6288,7 +6301,7 @@ function loadPersonalBestsMap_(ss) {
 }
 
 /**
- * Attaches Solo Personal Best metadata to solo athlete entries only.
+ * Attaches Personal Best metadata to Solo athletes and exact Doubles pairs (excludes Relays).
  */
 function attachSoloPersonalBests_(list, pbMap) {
   if (!list || !list.length) return;
@@ -6299,9 +6312,11 @@ function attachSoloPersonalBests_(list, pbMap) {
     delete a.soloPbSec;
     delete a.isNewPb;
     delete a.pbDeltaSec;
-    const isSolo = !/doubles|relay/i.test(String(a.division || '')) && String(a.name || '').indexOf(' & ') === -1;
-    if (!isSolo) continue;
-    const pb = pbMap[String(a.name || '').trim().toLowerCase()];
+    const div = String(a.division || '');
+    if (/relay/i.test(div)) continue;
+    const key = normalizePbKey_(a.name);
+    if (!key) continue;
+    const pb = pbMap[key];
     if (!pb) continue;
     a.soloPb = pb.time;
     a.soloPbRace = pb.race;
@@ -6322,8 +6337,8 @@ function getLiveTrackingState(payload) {
   const raceCfg = getRaceConfig(p.eventId);
 
   const cache = CacheService.getScriptCache();
-  const cacheKey = 'live_tracking_v15_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
-  const staticCacheKey = 'live_tracking_static_v15_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
+  const cacheKey = 'live_tracking_v16_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
+  const staticCacheKey = 'live_tracking_static_v16_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
   const throttleKey = cacheKey + '_throttle';
 
   if (!forceRefresh || cache.get(throttleKey)) {
