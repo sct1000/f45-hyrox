@@ -5988,7 +5988,7 @@ function parseMikaTimingDetailHtml(html, entry) {
     }
   }
 
-  const overallTime = info['overall time'] || info['finish'] || '';
+  let overallTime = info['overall time'] || info['finish'] || '';
   const overallSec = parseDurationSeconds_(overallTime);
   const bib = info['bib number'] || '';
   const ageGroup = info['age group'] || '';
