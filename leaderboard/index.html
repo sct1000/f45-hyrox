@@ -214,6 +214,20 @@
       background: var(--success);
       margin-right: 4px;
     }
+    .pb-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      margin-left: 6px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 800;
+      background: rgba(255, 210, 0, 0.2);
+      color: var(--gold);
+      border: 1px solid rgba(255, 210, 0, 0.6);
+      vertical-align: middle;
+    }
 
     .leaders-grid {
       display: grid;
@@ -419,7 +433,7 @@
       });
     }
 
-    function renderBoardRows(ranked, showDivision) {
+    function renderBoardRows(ranked, showDivision, isOverall) {
       if (!ranked.length) {
         return `<div class="board-row"><span class="sub">No recorded times yet</span></div>`;
       }
@@ -433,13 +447,17 @@
         const rankClass = rank <= 3 ? `rank-${rank}` : '';
         const rowClass = rank <= 3 ? `top-${rank}` : '';
         const medal = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : rank;
-        const subText = [showDivision ? formatDiv(a.division) : '', m.sub].filter(Boolean).join(' · ');
+        const pbPill = (isOverall && a.isNewPb)
+          ? `<span class="pb-tag">🏆 NEW PB${typeof a.pbDeltaSec === 'number' ? ` -${esc(fmtSec(Math.abs(a.pbDeltaSec)))}` : ''}</span>`
+          : '';
+        const pbSub = (isOverall && a.soloPb && !a.isNewPb) ? `PB ${a.soloPb}` : '';
+        const subText = [showDivision ? formatDiv(a.division) : '', m.sub, pbSub].filter(Boolean).join(' · ');
         return `
           <div class="board-row ${rowClass}">
             <div class="row-left">
               <span class="rank-badge ${rankClass}">${medal}</span>
               <div style="min-width:0">
-                <div class="row-name">${a.status === 'LIVE' ? '<span class="live-dot" title="On Course"></span>' : ''}${esc(a.name)}</div>
+                <div class="row-name">${a.status === 'LIVE' ? '<span class="live-dot" title="On Course"></span>' : ''}${esc(a.name)}${pbPill}</div>
                 ${subText ? `<div class="sub">${esc(subText)}</div>` : ''}
               </div>
             </div>
@@ -489,7 +507,7 @@
                 <span style="font-weight:800;font-size:13px;">${esc(formatDiv(divName))}</span>
                 <span class="sub mono">${ranked.length} finished</span>
               </div>
-              <div class="board-card">${renderBoardRows(ranked, false)}</div>
+              <div class="board-card">${renderBoardRows(ranked, false, true)}</div>
             </div>
           `;
         }).join('');

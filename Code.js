@@ -6265,6 +6265,53 @@ function parseMikaTimingDetailHtml(html, entry) {
 }
 
 /**
+ * Reads the 'Personal Bests' tab (Athlete | Solo PB | Race) into a lowercase name map.
+ */
+function loadPersonalBestsMap_(ss) {
+  const map = {};
+  if (!ss) return map;
+  const sheet = ss.getSheetByName('Personal Bests');
+  if (!sheet) return map;
+  const values = sheet.getDataRange().getDisplayValues();
+  for (let i = 1; i < values.length; i++) {
+    const row = values[i];
+    const nameKey = String(row[0] || '').trim().toLowerCase();
+    const timeStr = String(row[1] || '').trim();
+    const race = String(row[2] || '').trim();
+    if (!nameKey || !timeStr) continue;
+    const sec = parseDurationSeconds_(timeStr);
+    if (sec <= 0) continue;
+    map[nameKey] = { time: timeStr, sec: sec, race: race };
+  }
+  return map;
+}
+
+/**
+ * Attaches Solo Personal Best metadata to solo athlete entries only.
+ */
+function attachSoloPersonalBests_(list, pbMap) {
+  if (!list || !list.length) return;
+  for (let i = 0; i < list.length; i++) {
+    const a = list[i];
+    delete a.soloPb;
+    delete a.soloPbRace;
+    delete a.soloPbSec;
+    delete a.isNewPb;
+    delete a.pbDeltaSec;
+    const isSolo = !/doubles|relay/i.test(String(a.division || '')) && String(a.name || '').indexOf(' & ') === -1;
+    if (!isSolo) continue;
+    const pb = pbMap[String(a.name || '').trim().toLowerCase()];
+    if (!pb) continue;
+    a.soloPb = pb.time;
+    a.soloPbRace = pb.race;
+    a.soloPbSec = pb.sec;
+    const finishSec = (a.status === 'FINISHED' && a.overallTime) ? parseDurationSeconds_(a.overallTime) : 0;
+    a.isNewPb = Boolean(finishSec > 0 && pb.sec > 0 && finishSec < pb.sec);
+    a.pbDeltaSec = finishSec > 0 ? (finishSec - pb.sec) : null;
+  }
+}
+
+/**
  * Fetches live race status and splits for tracked athletes via Apps Script UrlFetchApp + 45s cache.
  */
 function getLiveTrackingState(payload) {
@@ -6274,8 +6321,8 @@ function getLiveTrackingState(payload) {
   const raceCfg = getRaceConfig(p.eventId);
 
   const cache = CacheService.getScriptCache();
-  const cacheKey = 'live_tracking_v14_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
-  const staticCacheKey = 'live_tracking_static_v14_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
+  const cacheKey = 'live_tracking_v15_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
+  const staticCacheKey = 'live_tracking_static_v15_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
   const throttleKey = cacheKey + '_throttle';
 
   if (!forceRefresh || cache.get(throttleKey)) {
@@ -6308,6 +6355,7 @@ function getLiveTrackingState(payload) {
   } catch (e) {}
 
   const ss = getSpreadsheetForMode(useTestSheet);
+  const pbMap = loadPersonalBestsMap_(ss);
   const wavesState = getRaceWavesState(ss, raceCfg);
   const entries = (wavesState && wavesState.entries) || [];
 
@@ -6403,6 +6451,9 @@ function getLiveTrackingState(payload) {
       }
     }
   }
+
+  attachSoloPersonalBests_(athletes, pbMap);
+  attachSoloPersonalBests_(pendingEntries, pbMap);
 
   const statusOrder = { LIVE: 0, FINISHED: 1, DNF: 2, DQ: 3, UPCOMING: 4, PENDING: 5 };
   const compareChrono = function (a, b) {

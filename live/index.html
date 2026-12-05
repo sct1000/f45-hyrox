@@ -354,6 +354,9 @@
     .judge-bonus { background: rgba(34, 197, 94, 0.14); color: var(--success); border: 1px solid rgba(34, 197, 94, 0.32); }
     .judge-dq { background: rgba(239, 68, 68, 0.14); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.35); }
     .judge-info { background: rgba(59, 130, 246, 0.12); color: var(--link); border: 1px solid rgba(59, 130, 246, 0.3); }
+    .pb-pill { background: rgba(255, 210, 0, 0.08); color: #e5d283; border: 1px solid rgba(255, 210, 0, 0.25); }
+    .pb-pill-new { background: rgba(255, 210, 0, 0.2); color: #ffd200; border: 1px solid rgba(255, 210, 0, 0.65); font-weight: 700; }
+    .pb-pill-pace { background: rgba(34, 197, 94, 0.14); color: var(--success); border: 1px solid rgba(34, 197, 94, 0.38); }
 
     .progress-wrap { margin-top: 12px; }
     .progress-head {
@@ -730,6 +733,44 @@
       return String(s || '').replace(/\bRunning\s+(\d+)\b/gi, 'Run $1');
     }
 
+    function parseDurSec(str) {
+      const m = String(str || '').trim().match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+      if (!m) return 0;
+      return m[3] !== undefined
+        ? parseInt(m[1], 10) * 3600 + parseInt(m[2], 10) * 60 + parseInt(m[3], 10)
+        : parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+    }
+
+    function fmtDeltaSec(sec) {
+      const s = Math.max(0, Math.round(Math.abs(sec || 0)));
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      const rem = s % 60;
+      const ss = String(rem).padStart(2, '0');
+      if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${ss}`;
+      return `${m}:${ss}`;
+    }
+
+    function buildPbBadge(a) {
+      if (!a || !a.soloPb) return '';
+      const raceLabel = a.soloPbRace ? ` · ${esc(a.soloPbRace)}` : '';
+      if (a.isNewPb) {
+        const diff = typeof a.pbDeltaSec === 'number' ? `-${fmtDeltaSec(a.pbDeltaSec)}` : '';
+        return `<span class="judge-pill pb-pill-new">🏆 NEW PB${diff ? ` · ${esc(diff)}` : ''} (prev ${esc(a.soloPb)}${raceLabel})</span>`;
+      }
+      if (a.status === 'FINISHED' && typeof a.pbDeltaSec === 'number') {
+        const sign = a.pbDeltaSec === 0 ? 'tied' : `+${fmtDeltaSec(a.pbDeltaSec)}`;
+        return `<span class="judge-pill pb-pill">🏅 PB: ${esc(a.soloPb)}${raceLabel} (${esc(sign)})</span>`;
+      }
+      if (a.status === 'LIVE' && a.projectedFinish && a.soloPbSec > 0) {
+        const projSec = parseDurSec(a.projectedFinish);
+        if (projSec > 0 && projSec < a.soloPbSec) {
+          return `<span class="judge-pill pb-pill-pace">🔥 On PB Pace (-${esc(fmtDeltaSec(a.soloPbSec - projSec))} vs ${esc(a.soloPb)})</span>`;
+        }
+      }
+      return `<span class="judge-pill pb-pill">🏅 PB: ${esc(a.soloPb)}${raceLabel}</span>`;
+    }
+
     function expandSplits(a) {
       const byName = {};
       (a.splits || []).forEach(sp => {
@@ -868,6 +909,7 @@
                 ? (a.startWave || 'TBD')
                 : (fmtSec(liveElapsedSec(a)) || a.overallTime || '—')));
           const judgeBadges = [
+            buildPbBadge(a),
             a.penalty ? `<span class="judge-pill judge-penalty">⚠️ Penalty: ${esc(a.penalty)}</span>` : '',
             a.bonus ? `<span class="judge-pill judge-bonus">⚡ Bonus: ${esc(a.bonus)}</span>` : '',
             a.disqualReason ? `<span class="judge-pill judge-dq">⛔ ${esc(a.disqualReason)}</span>` : '',
@@ -941,7 +983,7 @@
           <div class="sub" style="margin-bottom:8px">These athletes don't have a direct MikaTiming link in the sheet yet.</div>
           ${filteredPending.map(p => `
             <div class="pending-item">
-              <span><strong>${esc(p.name)}</strong> <span class="sub">· ${esc(formatDiv(p.division))}</span></span>
+              <span><strong>${esc(p.name)}</strong> <span class="sub">· ${esc(formatDiv(p.division))}${p.soloPb ? ` · 🏅 PB ${esc(p.soloPb)}` : ''}</span></span>
               <span class="mono sub">${esc(shortDay(p.day))} ${esc(p.startWave)}</span>
             </div>
           `).join('')}
@@ -1067,7 +1109,7 @@
             } else if (prev !== 'FINISHED' && a.status === 'FINISHED') {
               state.justFinishedUntil[key] = nowMs + 7000;
               newlyFinished = true;
-              const finMeta = [a.overallTime || fmtSec(a.elapsedSec), a.rankAG ? `AG #${a.rankAG}` : ''].filter(Boolean).join(' · ');
+              const finMeta = [a.overallTime || fmtSec(a.elapsedSec), a.isNewPb ? '🏆 NEW PB!' : '', a.rankAG ? `AG #${a.rankAG}` : ''].filter(Boolean).join(' · ');
               notifyEvent(`🏁 ${a.name} finished!`, finMeta);
             }
           }
