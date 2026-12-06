@@ -6126,9 +6126,30 @@ function parseMikaTimingDetailHtml(html, entry) {
   }
   const refCp = maxCp || latestCp;
   const fallbackLiveSec = completedSumSec + parseDurationSeconds_(roxzoneTime);
-  const elapsedSec = status === 'FINISHED'
+  let elapsedSec = status === 'FINISHED'
     ? overallSec
     : (refCp ? parseDurationSeconds_(refCp.elapsed) : fallbackLiveSec);
+
+  const dayOrderMap = {
+    thursday: 0, thu: 0,
+    friday: 1, fri: 1,
+    saturday: 2, sat: 2,
+    sunday: 3, sun: 3,
+    monday: 4, mon: 4,
+    tuesday: 5, tue: 5,
+    wednesday: 6, wed: 6
+  };
+  let isPastRaceDay = false;
+  let isTodayRaceDay = false;
+  try {
+    const todayDow = Utilities.formatDate(new Date(), 'America/Los_Angeles', 'EEEE').toLowerCase();
+    const todayRank = dayOrderMap[todayDow];
+    const entryRank = dayOrderMap[String(entry.day || '').trim().toLowerCase()];
+    if (todayRank !== undefined && entryRank !== undefined) {
+      if (entryRank < todayRank) isPastRaceDay = true;
+      else if (entryRank === todayRank) isTodayRaceDay = true;
+    }
+  } catch (e) {}
 
   let startedAtMs = 0;
   if (status === 'LIVE' && refCp && refCp.timeOfDay) {
@@ -6149,6 +6170,22 @@ function parseMikaTimingDetailHtml(html, entry) {
     }
   }
 
+  // Fallback: if MikaTiming hasn't published checkpoint timestamps yet, assume on-time wave start today.
+  if (status === 'LIVE' && startedAtMs === 0 && isTodayRaceDay && entry.startMins > 0 && entry.startMins < 1440) {
+    try {
+      const tz = 'America/Los_Angeles';
+      const todayStr = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
+      const hh = String(Math.floor(entry.startMins / 60)).padStart(2, '0');
+      const mm = String(entry.startMins % 60).padStart(2, '0');
+      const tzOff = Utilities.formatDate(new Date(), tz, 'XXX');
+      const waveStartMs = Date.parse(todayStr + 'T' + hh + ':' + mm + ':00' + tzOff);
+      if (!isNaN(waveStartMs) && waveStartMs <= Date.now()) {
+        startedAtMs = waveStartMs;
+        elapsedSec = Math.max(elapsedSec, Math.floor((Date.now() - startedAtMs) / 1000));
+      }
+    } catch (e) {}
+  }
+
   if (startedAtMs > 0 && elapsedSec > 0) {
     const nowMs = Date.now();
     if (startedAtMs + elapsedSec * 1000 > nowMs) {
@@ -6164,25 +6201,6 @@ function parseMikaTimingDetailHtml(html, entry) {
     ? (startedAtMs + parseDurationSeconds_(refCp.elapsed) * 1000)
     : 0;
 
-  const dayOrderMap = {
-    thursday: 0, thu: 0,
-    friday: 1, fri: 1,
-    saturday: 2, sat: 2,
-    sunday: 3, sun: 3,
-    monday: 4, mon: 4,
-    tuesday: 5, tue: 5,
-    wednesday: 6, wed: 6
-  };
-  let isPastRaceDay = false;
-  try {
-    const todayDow = Utilities.formatDate(new Date(), 'America/Los_Angeles', 'EEEE').toLowerCase();
-    const todayRank = dayOrderMap[todayDow];
-    const entryRank = dayOrderMap[String(entry.day || '').trim().toLowerCase()];
-    if (todayRank !== undefined && entryRank !== undefined && entryRank < todayRank) {
-      isPastRaceDay = true;
-    }
-  } catch (e) {}
-
   const isExplicitDnf = /^dnf$/i.test(overallTime) || /\bdnf\b|did not finish/i.test(raceInfo);
   const isPastDayDnf = status === 'LIVE' && isPastRaceDay;
   const isStalledDnf = status === 'LIVE' && checkpointAtMs > 0 && (Date.now() - checkpointAtMs) >= 35 * 60 * 1000;
@@ -6196,7 +6214,7 @@ function parseMikaTimingDetailHtml(html, entry) {
   let projectedFinish = '';
   if (status === 'FINISHED') {
     projectedFinish = overallTime;
-  } else if (status === 'LIVE' && elapsedSec > 0 && completedSegments >= 2) {
+  } else if (status === 'LIVE' && elapsedSec > 0 && completedSegments >= 2 && (refCp || runCount > 0)) {
     let completedWeight = 0;
     for (let i = 0; i < completedSplits.length; i++) {
       completedWeight += (HYROX_SEGMENT_WEIGHTS[completedSplits[i].name] || (1 / 16));
@@ -6357,8 +6375,8 @@ function getLiveTrackingState(payload) {
   const raceCfg = getRaceConfig(p.eventId);
 
   const cache = CacheService.getScriptCache();
-  const cacheKey = 'live_tracking_v17_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
-  const staticCacheKey = 'live_tracking_static_v17_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
+  const cacheKey = 'live_tracking_v18_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
+  const staticCacheKey = 'live_tracking_static_v18_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
   const throttleKey = cacheKey + '_throttle';
 
   if (!forceRefresh || cache.get(throttleKey)) {
