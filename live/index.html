@@ -991,7 +991,7 @@
                 ${judgeBadges ? `<div class="judge-row">${judgeBadges}</div>` : ''}
                 <div class="metrics-row">
                   <span>Avg Run: <strong class="mono" style="color:var(--text)">${esc(a.avgRunPace || '—')}</strong></span>
-                  <span>${a.status === 'FINISHED' ? 'Rank' : (a.status === 'DNF' ? 'Last Split' : 'Proj. Finish')}: <strong class="mono" style="color:var(--text)">${esc(a.status === 'FINISHED' ? rankText : (a.status === 'DNF' ? (a.elapsedFormatted || '—') : (a.projectedFinish || '—')))}</strong></span>
+                  <span>${a.status === 'FINISHED' ? 'Rank' : (a.status === 'DNF' ? 'Last Split' : 'Proj. Finish')}: <strong class="mono" style="color:var(--text)">${esc(a.status === 'FINISHED' ? rankText : (a.status === 'DNF' ? (a.elapsedFormatted || '—') : (a.projectedFinish ? `${a.projectedFinishEst ? '~' : ''}${a.projectedFinish}${a.projectedFinishEst ? ' (est)' : ''}` : '—')))}</strong></span>
                   <span style="color:var(--link);font-weight:600">${isOpen ? '▲ Hide splits' : '▼ View splits'}</span>
                 </div>
               </div>

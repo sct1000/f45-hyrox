@@ -6099,6 +6099,10 @@ function parseMikaTimingDetailHtml(html, entry) {
       }
     }
   }
+  if (lastCompletedIdx >= 0) {
+    completedSegments = Math.max(completedSegments, lastCompletedIdx + 1);
+  }
+  const hasMissingEarlierSplits = completedSplits.length < completedSegments;
   const nextSegment = (lastCompletedIdx + 1 < HYROX_STANDARD_SEGMENTS.length)
     ? HYROX_STANDARD_SEGMENTS[lastCompletedIdx + 1]
     : '';
@@ -6193,7 +6197,24 @@ function parseMikaTimingDetailHtml(html, entry) {
     }
   }
 
-  const avgRunPace = runCount > 0 ? formatDurationSeconds_(Math.round(runSumSec / runCount)) + ' /km' : '';
+  let avgRunPace = runCount > 0 ? formatDurationSeconds_(Math.round(runSumSec / runCount)) + ' /km' : '';
+  if (!avgRunPace && (status === 'LIVE' || status === 'FINISHED')) {
+    const bestRunSec = splitMap['best run lap'] ? parseDurationSeconds_(splitMap['best run lap'].time) : 0;
+    const impliedRunsDone = lastCompletedIdx >= 0 ? Math.floor(lastCompletedIdx / 2) + 1 : 0;
+    const refCpSec = refCp ? parseDurationSeconds_(refCp.elapsed) : 0;
+    if (refCpSec > 0 && impliedRunsDone >= 1) {
+      const estRoxSec = parseDurationSeconds_(roxzoneTime) || (impliedRunsDone * 75);
+      const estRunTotal = refCpSec - completedSumSec - estRoxSec;
+      let impliedAvg = estRunTotal > 0 ? Math.round(estRunTotal / impliedRunsDone) : 0;
+      if (bestRunSec > 0 && impliedAvg > 0 && impliedAvg < bestRunSec) impliedAvg = bestRunSec;
+      if (impliedAvg >= 180 && impliedAvg <= 900) {
+        avgRunPace = '~' + formatDurationSeconds_(impliedAvg) + ' /km (est)';
+      }
+    }
+    if (!avgRunPace && bestRunSec >= 180 && bestRunSec <= 900) {
+      avgRunPace = '~' + formatDurationSeconds_(bestRunSec) + ' /km (best)';
+    }
+  }
   if (anyRunEst && runCount === 8 && runSumSec > 0) {
     runTotal = formatDurationSeconds_(runSumSec);
   }
@@ -6212,17 +6233,22 @@ function parseMikaTimingDetailHtml(html, entry) {
   }
 
   let projectedFinish = '';
+  let projectedFinishEst = false;
   if (status === 'FINISHED') {
     projectedFinish = overallTime;
-  } else if (status === 'LIVE' && elapsedSec > 0 && completedSegments >= 2 && (refCp || runCount > 0)) {
-    let completedWeight = 0;
-    for (let i = 0; i < completedSplits.length; i++) {
-      completedWeight += (HYROX_SEGMENT_WEIGHTS[completedSplits[i].name] || (1 / 16));
+  } else if (status === 'LIVE' && lastCompletedIdx >= 1 && (refCp || runCount > 0)) {
+    const projBaseSec = refCp ? parseDurationSeconds_(refCp.elapsed) : elapsedSec;
+    if (projBaseSec > 0) {
+      let completedWeight = 0;
+      for (let i = 0; i <= lastCompletedIdx; i++) {
+        completedWeight += (HYROX_SEGMENT_WEIGHTS[HYROX_STANDARD_SEGMENTS[i]] || (1 / 16));
+      }
+      const estSec = completedWeight > 0
+        ? Math.max(projBaseSec, Math.round(projBaseSec / Math.min(1, completedWeight)))
+        : Math.round(projBaseSec * (16 / completedSegments));
+      projectedFinish = formatDurationSeconds_(estSec);
+      projectedFinishEst = hasMissingEarlierSplits;
     }
-    const estSec = completedWeight > 0
-      ? Math.max(elapsedSec, Math.round(elapsedSec / Math.min(1, completedWeight)))
-      : Math.round(elapsedSec * (16 / completedSegments));
-    projectedFinish = formatDurationSeconds_(estSec);
   }
 
   let currentStation = '';
@@ -6290,6 +6316,7 @@ function parseMikaTimingDetailHtml(html, entry) {
     currentStation: currentStation,
     avgRunPace: avgRunPace,
     projectedFinish: projectedFinish,
+    projectedFinishEst: projectedFinishEst,
     roxzoneTime: roxzoneTime,
     runTotal: runTotal,
     workoutTotal: workoutTotal,
@@ -6375,8 +6402,8 @@ function getLiveTrackingState(payload) {
   const raceCfg = getRaceConfig(p.eventId);
 
   const cache = CacheService.getScriptCache();
-  const cacheKey = 'live_tracking_v18_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
-  const staticCacheKey = 'live_tracking_static_v18_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
+  const cacheKey = 'live_tracking_v19_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
+  const staticCacheKey = 'live_tracking_static_v19_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
   const throttleKey = cacheKey + '_throttle';
 
   if (!forceRefresh || cache.get(throttleKey)) {
