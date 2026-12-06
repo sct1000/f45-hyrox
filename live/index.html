@@ -801,7 +801,7 @@
       }
       if (a.status === 'FINISHED' && typeof a.pbDeltaSec === 'number') {
         const sign = a.pbDeltaSec === 0 ? 'tied' : `+${fmtDeltaSec(a.pbDeltaSec)}`;
-        return `<span class="judge-pill pb-pill">🏅 PB: ${esc(a.soloPb)}${raceLabel} (${esc(sign)})</span>`;
+        return `<span class="judge-pill pb-pill">🎯 PB: ${esc(a.soloPb)}${raceLabel} (${esc(sign)})</span>`;
       }
       if (a.status === 'LIVE' && a.projectedFinish && a.soloPbSec > 0) {
         const projSec = parseDurSec(a.projectedFinish);
@@ -809,7 +809,7 @@
           return `<span class="judge-pill pb-pill-pace">🔥 On PB Pace (-${esc(fmtDeltaSec(a.soloPbSec - projSec))} vs ${esc(a.soloPb)})</span>`;
         }
       }
-      return `<span class="judge-pill pb-pill">🏅 PB: ${esc(a.soloPb)}${raceLabel}</span>`;
+      return `<span class="judge-pill pb-pill">🎯 PB: ${esc(a.soloPb)}${raceLabel}</span>`;
     }
 
     function expandSplits(a) {
@@ -1022,7 +1022,7 @@
           <div class="sub" style="margin-bottom:8px">These athletes don't have a direct MikaTiming link in the sheet yet.</div>
           ${filteredPending.map(p => `
             <div class="pending-item">
-              <span><strong>${esc(p.name)}</strong> <span class="sub">· ${esc(formatDiv(p.division))}${p.soloPb ? ` · 🏅 PB ${esc(p.soloPb)}` : ''}</span></span>
+              <span><strong>${esc(p.name)}</strong> <span class="sub">· ${esc(formatDiv(p.division))}${p.soloPb ? ` · 🎯 PB ${esc(p.soloPb)}` : ''}</span></span>
               <span class="mono sub">${esc(shortDay(p.day))} ${esc(p.startWave)}</span>
             </div>
           `).join('')}
