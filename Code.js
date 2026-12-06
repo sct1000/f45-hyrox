@@ -5962,13 +5962,15 @@ function parseMikaTimingDetailHtml(html, entry) {
       continue;
     }
 
-    // 2) Split | Time Of Day | Time | Diff table (live In/Out checkpoints)
-    if (header.length >= 3 && header[0] === 'split' && header[1].indexOf('time of day') !== -1) {
+    // 2) Split | Time Of Day | Time | Diff  OR  Split | Time | Diff (live In/Out checkpoints)
+    const isCpWithTod = header.length >= 3 && header[0] === 'split' && header[1].indexOf('time of day') !== -1;
+    const isCpNoTod = header.length >= 3 && header[0] === 'split' && header[1] === 'time' && header[2] === 'diff';
+    if (isCpWithTod || isCpNoTod) {
       for (let r = 1; r < rows.length; r++) {
         const cpName = rows[r][0] || '';
-        const tod = rows[r][1] || '';
-        const elapsed = rows[r][2] || '';
-        const diff = rows[r][3] || '';
+        const tod = isCpWithTod ? (rows[r][1] || '') : '';
+        const elapsed = isCpWithTod ? (rows[r][2] || '') : (rows[r][1] || '');
+        const diff = isCpWithTod ? (rows[r][3] || '') : (rows[r][2] || '');
         if (cpName && parseDurationSeconds_(elapsed) > 0) {
           checkpoints.push({ name: cpName, timeOfDay: tod, elapsed: elapsed, diff: diff });
         }
@@ -6402,8 +6404,8 @@ function getLiveTrackingState(payload) {
   const raceCfg = getRaceConfig(p.eventId);
 
   const cache = CacheService.getScriptCache();
-  const cacheKey = 'live_tracking_v19_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
-  const staticCacheKey = 'live_tracking_static_v19_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
+  const cacheKey = 'live_tracking_v20_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
+  const staticCacheKey = 'live_tracking_static_v20_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
   const throttleKey = cacheKey + '_throttle';
 
   if (!forceRefresh || cache.get(throttleKey)) {
