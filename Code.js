@@ -6164,9 +6164,29 @@ function parseMikaTimingDetailHtml(html, entry) {
     ? (startedAtMs + parseDurationSeconds_(refCp.elapsed) * 1000)
     : 0;
 
+  const dayOrderMap = {
+    thursday: 0, thu: 0,
+    friday: 1, fri: 1,
+    saturday: 2, sat: 2,
+    sunday: 3, sun: 3,
+    monday: 4, mon: 4,
+    tuesday: 5, tue: 5,
+    wednesday: 6, wed: 6
+  };
+  let isPastRaceDay = false;
+  try {
+    const todayDow = Utilities.formatDate(new Date(), 'America/Los_Angeles', 'EEEE').toLowerCase();
+    const todayRank = dayOrderMap[todayDow];
+    const entryRank = dayOrderMap[String(entry.day || '').trim().toLowerCase()];
+    if (todayRank !== undefined && entryRank !== undefined && entryRank < todayRank) {
+      isPastRaceDay = true;
+    }
+  } catch (e) {}
+
   const isExplicitDnf = /^dnf$/i.test(overallTime) || /\bdnf\b|did not finish/i.test(raceInfo);
+  const isPastDayDnf = status === 'LIVE' && isPastRaceDay;
   const isStalledDnf = status === 'LIVE' && checkpointAtMs > 0 && (Date.now() - checkpointAtMs) >= 35 * 60 * 1000;
-  if (isExplicitDnf || isStalledDnf) {
+  if (isExplicitDnf || isPastDayDnf || isStalledDnf) {
     status = 'DNF';
     overallTime = '';
     startedAtMs = 0;
@@ -6337,8 +6357,8 @@ function getLiveTrackingState(payload) {
   const raceCfg = getRaceConfig(p.eventId);
 
   const cache = CacheService.getScriptCache();
-  const cacheKey = 'live_tracking_v16_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
-  const staticCacheKey = 'live_tracking_static_v16_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
+  const cacheKey = 'live_tracking_v17_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
+  const staticCacheKey = 'live_tracking_static_v17_' + (raceCfg.id || 'anaheim2026') + (useTestSheet ? '_test' : '');
   const throttleKey = cacheKey + '_throttle';
 
   if (!forceRefresh || cache.get(throttleKey)) {
